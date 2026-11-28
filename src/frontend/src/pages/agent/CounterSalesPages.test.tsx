@@ -67,7 +67,8 @@ describe('flujo de venta en ventanilla', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
     renderAgent(`/agente/venta/${tripId}`);
     await screen.findByRole('heading', { name: 'Venta de pasajes' });
-    fireEvent.click(screen.getByRole('button', { name: 'Asiento 1, Libre' }));
+    // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     expect(screen.queryByRole('radio', { name: /Un solo nombre para todos/ })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
     fireEvent.change(screen.getByLabelText('Apellidos asiento 1'), { target: { value: 'Quispe' } });
@@ -94,7 +95,8 @@ describe('flujo de venta en ventanilla', () => {
   it('marca el celular como obligatorio e inválido si no cumple el formato', async () => {
     renderAgent(`/agente/venta/${tripId}`);
     await screen.findByRole('heading', { name: 'Venta de pasajes' });
-    fireEvent.click(screen.getByRole('button', { name: 'Asiento 1, Libre' }));
+    // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     const phone = screen.getByLabelText('Celular asiento 1');
     expect(phone).toBeRequired();
     fireEvent.change(phone, { target: { value: '8123' } });
@@ -106,7 +108,8 @@ describe('flujo de venta en ventanilla', () => {
     jest.mocked(createCounterSale).mockResolvedValue(twoTicketSale);
     renderAgent(`/agente/venta/${tripId}`);
     await screen.findByRole('heading', { name: 'Venta de pasajes' });
-    fireEvent.click(screen.getByRole('button', { name: 'Asiento 1, Libre' }));
+    // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Asiento 2, Libre' }));
     expect(screen.getByRole('radio', { name: /Un pasajero por asiento/ })).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: /Un solo nombre para todos/ }));
@@ -139,7 +142,8 @@ describe('flujo de venta en ventanilla', () => {
   it('al reducir a un asiento oculta las opciones de modo y conserva los datos individuales', async () => {
     renderAgent(`/agente/venta/${tripId}`);
     await screen.findByRole('heading', { name: 'Venta de pasajes' });
-    fireEvent.click(screen.getByRole('button', { name: 'Asiento 1, Libre' }));
+    // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'Asiento 2, Libre' }));
     fireEvent.click(screen.getByRole('radio', { name: /Un solo nombre para todos/ }));
