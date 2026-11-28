@@ -79,4 +79,14 @@ public sealed class TripSeat
 
         Status = TripSeatStatus.Available;
     }
+
+    public void Confirm()
+    {
+        if (Status != TripSeatStatus.Available)
+        {
+            throw new InvalidOperationException($"A trip seat cannot be confirmed from {Status}.");
+        }
+
+        Status = TripSeatStatus.Confirmed;
+    }
 }

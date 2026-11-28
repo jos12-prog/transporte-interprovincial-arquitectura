@@ -82,7 +82,7 @@ public sealed class ReservationRepositoryTests
         var reservation = ReservationFor(companyId, agencyId, tripId, "expired-token-hash", [seatId], now.AddMinutes(-11));
         db.Reservations.Add(reservation);
         await db.SaveChangesAsync();
-        var expirationTime = reservation.ExpiresAtUtc;
+        var expirationTime = reservation.ExpiresAtUtc!.Value;
 
         async Task<int> RunExpirationAsync()
         {
@@ -107,5 +107,5 @@ public sealed class ReservationRepositoryTests
         string tokenHash,
         Guid[] tripSeatIds,
         DateTimeOffset now) =>
-        new(Guid.NewGuid(), companyId, agencyId, tripId, tokenHash, tripSeatIds, now);
+        Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId, tripId, tokenHash, tripSeatIds, now);
 }

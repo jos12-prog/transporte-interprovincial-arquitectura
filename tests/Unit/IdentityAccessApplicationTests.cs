@@ -100,6 +100,8 @@ public sealed class IdentityAccessApplicationTests
 
         Assert.Equal(IdentityRoles.Agent, payload.GetProperty("role").GetString());
         Assert.Equal(user.Id.ToString(), payload.GetProperty("sub").GetString());
+        Assert.Equal(user.FullName, payload.GetProperty("name").GetString());
+        Assert.Equal(user.NormalizedEmail.ToLowerInvariant(), payload.GetProperty("email").GetString());
         Assert.Equal(companyId.ToString(), payload.GetProperty("company_id").GetString());
         Assert.Equal(agencyId.ToString(), payload.GetProperty("agency_ids")[0].GetString());
         Assert.Equal(issuedAt.AddMinutes(60).ToUnixTimeSeconds(), payload.GetProperty("exp").GetInt64());

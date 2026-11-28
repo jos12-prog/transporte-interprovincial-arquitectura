@@ -1,0 +1,137 @@
+# Spec Delta
+
+## Purpose
+
+Permite al personal autorizado vender pasajes en ventanilla usando el inventario común de asientos, registrar el pago presencial y emitir comprobantes sin sobreventa ni datos parciales.
+
+## ADDED Requirements
+
+### Requirement: Acceso y ámbito de las operaciones de ventanilla
+La API SHALL autorizar ventas a `agent` y `agency_admin` mediante `AgencyScope`, validar la agencia de ruta y token, y limitar cada agente a sus propias operaciones; `super_admin` no SHALL vender.
+
+#### Scenario: Personal vende en agencia asignada
+- **WHEN** un agente o administrador de agencia autenticado opera en una agencia incluida en su ámbito y perteneciente a su empresa
+- **THEN** puede consultar sus salidas y realizar ventas en esa agencia.
+
+#### Scenario: Solicitud sin autenticación
+- **WHEN** una solicitud de venta no incluye un token válido
+- **THEN** la API responde HTTP 401 con `ProblemDetails`.
+
+#### Scenario: Rol o agencia fuera del ámbito
+- **WHEN** el usuario tiene un rol sin permiso de venta, incluido `super_admin`, o la agencia de la ruta no pertenece a su ámbito
+- **THEN** la API responde HTTP 403 con `ProblemDetails` y no devuelve datos de otra agencia.
+
+#### Scenario: Consultar una venta ajena
+- **WHEN** el usuario consulta una operación o PDF que no fue registrada por su identidad
+- **THEN** la API responde HTTP 404 con `ProblemDetails` y no revela si la venta existe ni sus datos personales.
+
+### Requirement: Salidas y resumen de ventanilla
+La API SHALL mostrar las salidas de una agencia para una fecha local de `America/Lima`, con datos de viaje y disponibilidad; la fecha omitida SHALL significar hoy.
+
+#### Scenario: Consultar salidas del día
+- **WHEN** el personal consulta las salidas de su agencia para hoy o una fecha indicada
+- **THEN** recibe destino, horario, nombre registrado y modelo del vehículo, ocupación, asientos libres y un estado que distingue salidas que ya partieron.
+
+#### Scenario: Salida ya partida o cancelada
+- **WHEN** una salida tiene hora de partida menor o igual al momento actual o está cancelada
+- **THEN** la interfaz la marca como `Partió` o `Cancelado` y no permite iniciar una venta.
+
+#### Scenario: Filtrar salidas y ver indicadores
+- **WHEN** el agente filtra por destino o carga el panel para la fecha
+- **THEN** puede filtrar la lista y ve sus ventas en soles, pasajes emitidos desglosados por método y su próxima salida.
+
+### Requirement: Selección de asientos y pasajeros por asiento
+La interfaz SHALL reutilizar el mapa `GET /api/v1/trips/{tripId}/seats` y permitir seleccionar de uno a diez asientos `Available` de un mismo viaje.
+
+#### Scenario: Refrescar mapa compartido
+- **WHEN** el agente mantiene abierto el mapa durante la venta
+- **THEN** el cliente consulta nuevamente la disponibilidad al menos cada diez segundos y presenta el mismo plano y estados que el canal pasajero.
+
+#### Scenario: Registrar pasajero por asiento
+- **WHEN** el agente prepara una venta con uno o varios asientos
+- **THEN** puede asociar a cada asiento nombres y apellidos obligatorios, un celular obligatorio de nueve dígitos que empieza en 9 y un DNI opcional de ocho dígitos.
+
+#### Scenario: Usar los mismos datos para todos los asientos
+- **WHEN** el agente selecciona dos o más asientos y elige `Un solo nombre para todos`
+- **THEN** registra una sola vez nombres, apellidos, celular obligatorio y DNI opcional; la solicitud envía esos datos para cada asiento y se emite un pasaje por asiento con esos datos.
+
+#### Scenario: Cantidad o datos de pasajero inválidos
+- **WHEN** la solicitud contiene cero o más de diez asientos, nombres o apellidos ausentes, celular ausente o inválido, o un DNI informado que no tiene ocho dígitos
+- **THEN** la API responde HTTP 400 con `ProblemDetails` y no persiste cambios.
+
+### Requirement: Cobro presencial y cálculo del total
+El total SHALL ser el precio vigente copiado en `Trip` multiplicado por los asientos vendidos, expresado en PEN; los métodos aceptados SHALL ser efectivo, Yape/Plin y POS.
+
+#### Scenario: Cobro en efectivo
+- **WHEN** el agente cobra en efectivo un importe recibido igual o superior al total
+- **THEN** el pago queda `Approved`, se registra importe recibido y vuelto, y la interfaz muestra el vuelto calculado.
+
+#### Scenario: Cobro por Yape, Plin o POS
+- **WHEN** el agente elige Yape/Plin o POS e ingresa un código de operación de cuatro a treinta caracteres
+- **THEN** el pago aprobado conserva el método y código asociados a la venta.
+
+#### Scenario: Datos de cobro inválidos
+- **WHEN** el efectivo recibido es menor al total o falta/está fuera de formato el código para Yape/Plin o POS
+- **THEN** la API responde HTTP 400 con `ProblemDetails` y no confirma asientos ni registra una venta parcial.
+
+### Requirement: Venta, reserva, pago y pasajes atómicos
+Una venta SHALL confirmar directamente los asientos sin `HELD` y SHALL persistir reserva confirmada, pasajeros por asiento, venta, pago aprobado, un pasaje emitido por asiento y `CounterSaleCompleted` en Outbox dentro de una sola transacción.
+
+#### Scenario: Venta presencial completada
+- **WHEN** todos los asientos, pasajeros y datos de pago son válidos y el viaje permite vender
+- **THEN** la API confirma cada `TripSeat`, crea la reserva de canal presencial, venta y pago, emite un pasaje por asiento y persiste el evento Outbox sin datos personales.
+
+#### Scenario: Falla al completar la transacción
+- **WHEN** falla cualquier persistencia de la reserva, asientos, pago, venta, pasajes o Outbox
+- **THEN** la transacción se revierte y no queda ninguno de esos cambios parcial o confirmado.
+
+### Requirement: Disponibilidad segura para ventas concurrentes
+La confirmación SHALL bloquear los asientos en PostgreSQL y SHALL impedir más de una reserva activa por asiento mediante la restricción única parcial existente.
+
+#### Scenario: Asiento retenido o ya vendido
+- **WHEN** al confirmar la venta algún asiento ya está `Held` o `Confirmed`
+- **THEN** la API responde HTTP 409 con `ProblemDetails`, no modifica ningún asiento solicitado y la interfaz actualiza el mapa e indica qué asiento dejó de estar libre.
+
+#### Scenario: Dos agentes venden el mismo asiento
+- **WHEN** dos ventas concurrentes intentan confirmar el mismo asiento disponible
+- **THEN** como máximo una venta se confirma, la otra responde HTTP 409 y PostgreSQL conserva como máximo una reserva activa `HELD` o `CONFIRMED` para ese asiento.
+
+#### Scenario: Viaje inexistente, cancelado o ya partido
+- **WHEN** la venta referencia un viaje inexistente, cancelado o con `DepartureAtUtc` menor o igual al momento actual
+- **THEN** la API responde HTTP 404 para el viaje inexistente o HTTP 409 para el viaje que ya no admite ventas, sin cambios parciales.
+
+### Requirement: Idempotencia de la solicitud de venta
+Cada solicitud SHALL incluir un `clientRequestId` GUID único dentro de su agencia para evitar ventas duplicadas por reintento.
+
+#### Scenario: Repetir una solicitud confirmada
+- **WHEN** se reintenta en la misma agencia una venta ya completada con el mismo `clientRequestId`
+- **THEN** la API devuelve la misma venta y sus pasajes sin crear otra reserva, pago, venta, Outbox ni asignación de asiento.
+
+### Requirement: Códigos de venta y pasajes descargables
+Cada venta SHALL tener un código legible y único; cada asiento SHALL tener un pasaje con código único y un PDF descargable con un pasaje por página.
+
+#### Scenario: Descargar pasajes emitidos
+- **WHEN** el agente autorizado abre o descarga el PDF de una venta propia
+- **THEN** recibe un PDF con una página por pasajero que incluye empresa, ruta, horario local, asiento y piso, pasajero, importe, método en español, agente y agencia; el DNI se imprime solo si fue registrado y el QR contiene solo el código de ese pasaje.
+
+#### Scenario: Imprimir o enviar por WhatsApp
+- **WHEN** se muestra la confirmación de venta
+- **THEN** `Imprimir` abre el PDF y `Nueva venta` inicia otro flujo; `Enviar por WhatsApp` aparece deshabilitado con el texto `Disponible próximamente`.
+
+### Requirement: Consulta de operaciones propias
+La API SHALL permitir consultar las ventas del usuario autenticado por fecha, estado y método, con importes agregados por método y total del día.
+
+#### Scenario: Consultar Mis operaciones
+- **WHEN** el agente consulta operaciones sin fecha o con fecha y filtros opcionales
+- **THEN** recibe únicamente sus ventas de esa agencia con hora, código, pasajero principal, viaje y su fecha y hora de salida, asientos, método, importe y estado, además de sus totales.
+
+#### Scenario: Consultar operaciones de otra agencia
+- **WHEN** un agente modifica el `agencyId` de la ruta para acceder a otra agencia
+- **THEN** la API responde 403 con `ProblemDetails` y no devuelve operaciones ni totales ajenos.
+
+### Requirement: Privacidad de los datos personales de venta
+Los datos de pasajero de una venta SHALL estar disponibles solo en endpoints autenticados de personal autorizado y SHALL NOT aparecer en búsqueda/mapa públicos, logs ni payloads del evento Outbox.
+
+#### Scenario: Consultar interfaces públicas o revisar el evento
+- **WHEN** un cliente consulta búsqueda, mapa o el evento `CounterSaleCompleted`
+- **THEN** no recibe DNI, nombres, apellidos ni celular del pasajero.

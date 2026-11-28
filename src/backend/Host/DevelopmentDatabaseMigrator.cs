@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TransportPlatform.Modules.CompaniesAgencies.Infrastructure.Persistence;
 using TransportPlatform.Modules.IdentityAccess.Infrastructure.Persistence;
 using TransportPlatform.Modules.Reservations.Infrastructure.Persistence;
+using TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence;
 using TransportPlatform.Modules.TransportScheduling.Infrastructure.Persistence;
 
 namespace TransportPlatform.Host;
@@ -19,6 +20,8 @@ internal static class DevelopmentDatabaseMigrator
         await scope.ServiceProvider.GetRequiredService<TransportSchedulingDbContext>()
             .Database.MigrateAsync(cancellationToken);
         await scope.ServiceProvider.GetRequiredService<ReservationsDbContext>()
+            .Database.MigrateAsync(cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<SalesPaymentsDbContext>()
             .Database.MigrateAsync(cancellationToken);
         await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
     }

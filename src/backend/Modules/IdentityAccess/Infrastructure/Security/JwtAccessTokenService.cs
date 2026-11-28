@@ -34,6 +34,8 @@ public sealed class JwtAccessTokenService : IAccessTokenIssuer, IAccessTokenVali
             ["iss"] = _issuer,
             ["sub"] = user.Id.ToString(),
             ["role"] = user.Role,
+            ["name"] = user.FullName,
+            ["email"] = user.NormalizedEmail.ToLowerInvariant(),
             ["iat"] = issuedAtUtc.ToUnixTimeSeconds(),
             ["nbf"] = issuedAtUtc.ToUnixTimeSeconds(),
             ["exp"] = expires.ToUnixTimeSeconds()
@@ -68,7 +70,9 @@ public sealed class JwtAccessTokenService : IAccessTokenIssuer, IAccessTokenVali
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, root.GetProperty("sub").GetString()!),
-                new("role", root.GetProperty("role").GetString()!)
+                new("role", root.GetProperty("role").GetString()!),
+                new(ClaimTypes.Name, root.GetProperty("name").GetString()!),
+                new(ClaimTypes.Email, root.GetProperty("email").GetString()!)
             };
             if (root.TryGetProperty("company_id", out var companyId)) claims.Add(new Claim("company_id", companyId.GetString()!));
             if (root.TryGetProperty("agency_ids", out var agencyIds))

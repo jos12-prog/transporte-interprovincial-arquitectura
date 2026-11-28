@@ -77,6 +77,7 @@ export function StaffShell({ role }: StaffShellProps) {
   const agencyButtonRef = useRef<HTMLButtonElement>(null);
   const agencyListRef = useRef<HTMLUListElement>(null);
   const isAgencyAdmin = session?.user.role === 'agency_admin';
+  const hasStaffAgencySelector = isAgencyAdmin || session?.user.role === 'agent';
   const selectedAgency = agencies.find(agency => agency.agencyId === agencyId);
   const userLabel = session?.user.fullName?.trim() || session?.user.email?.trim() || '';
 
@@ -85,7 +86,7 @@ export function StaffShell({ role }: StaffShellProps) {
   }, [agencyListOpen]);
 
   useEffect(() => {
-    if (!isAgencyAdmin || !session) {
+    if (!hasStaffAgencySelector || !session) {
       setAgencies([]);
       setAgencyId('');
       setAgencyStatus('idle');
@@ -127,7 +128,7 @@ export function StaffShell({ role }: StaffShellProps) {
       });
 
     return () => { cancelled = true; };
-  }, [isAgencyAdmin, session?.accessToken, session?.user.role]);
+  }, [hasStaffAgencySelector, session?.accessToken, session?.user.role]);
 
   function selectAgency(nextAgencyId: string) {
     setAgencyId(nextAgencyId);
@@ -198,8 +199,9 @@ export function StaffShell({ role }: StaffShellProps) {
 
           {session?.user.role === 'agent' ? <>
             <p className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[.1em] text-white/40 max-[1024px]:hidden">AGENCIA</p>
-            <SideLink end icon={<LayoutDashboard aria-hidden="true" size={20} />} label="Panel" to="/agente" />
-            <SideLink icon={<Building2 aria-hidden="true" size={20} />} label="Mi agencia" to="/agente/mi-agencia" />
+            <SideLink end icon={<Store aria-hidden="true" size={20} />} label="Ventanilla" to="/agente" />
+            <SideLink icon={<BusFront aria-hidden="true" size={20} />} label="Nueva venta" to="/agente/venta" />
+            <SideLink icon={<CircleDollarSign aria-hidden="true" size={20} />} label="Mis operaciones" to="/agente/operaciones" />
           </> : null}
 
           {session?.user.role === 'super_admin' ? <>
@@ -227,7 +229,7 @@ export function StaffShell({ role }: StaffShellProps) {
 
       <div className="min-w-0">
         <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-neutral-200 bg-white px-7">
-          {isAgencyAdmin ? <div className="relative">
+          {hasStaffAgencySelector ? <div className="relative">
             <button aria-controls="assigned-agencies-list" aria-expanded={agencyListOpen} aria-haspopup="listbox" aria-label="Agencia activa" className="inline-flex h-10 items-center gap-2.5 rounded-xl border border-neutral-200 bg-white px-3 text-left text-sm font-medium text-neutral-900 hover:border-neutral-300 disabled:cursor-wait" disabled={agencyStatus !== 'ready' || agencies.length === 0} onClick={() => { setHighlightedAgencyIndex(Math.max(0, agencies.findIndex(agency => agency.agencyId === agencyId))); setAgencyListOpen(open => !open); }} onKeyDown={handleAgencyButtonKeyDown} ref={agencyButtonRef} type="button">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary-100 text-primary-700"><Store aria-hidden="true" size={16} /></span>
               <span className="min-w-0"><span className="block max-w-60 truncate">{agencyStatus === 'loading' ? 'Cargando agencias…' : selectedAgency ? agencyLabel(selectedAgency) : 'Sin agencias asignadas'}</span><small className="block text-[11.5px] leading-[1.1] text-neutral-500">{selectedAgency?.companyName ?? ''}</small></span>

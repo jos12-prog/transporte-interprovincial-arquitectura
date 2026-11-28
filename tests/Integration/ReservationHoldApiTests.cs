@@ -239,7 +239,7 @@ public sealed class ReservationHoldApiTests
             await using var scope = Factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ReservationsDbContext>();
             var now = DateTimeOffset.UtcNow.AddMinutes(-11);
-            var reservation = new Reservation(Guid.NewGuid(), trip.CompanyId, trip.AgencyId, trip.TripId,
+            var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), trip.CompanyId, trip.AgencyId, trip.TripId,
                 Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("test-token"))), [seatId], now);
             var seat = await db.TripSeats.SingleAsync(item => item.Id == seatId);
             seat.Hold();

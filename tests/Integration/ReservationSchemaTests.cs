@@ -27,5 +27,12 @@ public sealed class ReservationSchemaTests
         Assert.Contains("WHERE", indexDefinition, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Held", indexDefinition, StringComparison.Ordinal);
         Assert.Contains("Confirmed", indexDefinition, StringComparison.Ordinal);
+
+        var ticketCodeIndex = await dbContext.Database.SqlQueryRaw<string>(
+                "SELECT indexdef AS \"Value\" FROM pg_indexes WHERE schemaname = 'reservations' AND indexname = 'UX_tickets_ticket_code'")
+            .SingleAsync();
+        Assert.Contains("UNIQUE", ticketCodeIndex, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ticket_code", ticketCodeIndex, StringComparison.OrdinalIgnoreCase);
+
     }
 }

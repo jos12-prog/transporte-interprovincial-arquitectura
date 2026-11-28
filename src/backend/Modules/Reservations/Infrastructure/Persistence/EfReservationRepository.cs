@@ -86,7 +86,8 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
             var reservation = await dbContext.Reservations
                 .Include(item => item.Seats)
                 .SingleAsync(item => item.Id == reservationId, cancellationToken);
-            if (!FixedTimeHashEquals(reservation.HoldTokenHash, holdTokenHash))
+            if (reservation.HoldTokenHash is not { } storedHoldTokenHash ||
+                !FixedTimeHashEquals(storedHoldTokenHash, holdTokenHash))
             {
                 await transaction.RollbackAsync(cancellationToken);
                 return false;

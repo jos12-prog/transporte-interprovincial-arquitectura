@@ -10,6 +10,7 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { RequireRole } from '@/auth/RequireRole';
 import { PlatformAdminPage } from '@/pages/admin/PlatformAdminPage';
 import { AgencyCatalogPage } from '@/pages/admin/AgencyCatalogPage';
+import { CounterSalePage, CounterSalesDashboardPage, CounterSalesOperationsPage } from '@/pages/agent/CounterSalesPages';
 
 export function AppRoutes() {
   return (
@@ -26,7 +27,10 @@ export function AppRoutes() {
       </Route>
       <Route element={<RequireRole allowed={['agent']} />}>
         <Route path="/agente" element={<StaffShell role="Agente/Vendedor" />}>
-          <Route index element={<RoleLanding title="Agente/Vendedor" />} />
+          <Route index element={<CounterSalesDashboardPage />} />
+          <Route path="venta" element={<Navigate to="/agente" replace />} />
+          <Route path="venta/:tripId" element={<CounterSalePage />} />
+          <Route path="operaciones" element={<CounterSalesOperationsPage />} />
           <Route path="*" element={<RoleLanding title="Agente/Vendedor" />} />
         </Route>
       </Route>

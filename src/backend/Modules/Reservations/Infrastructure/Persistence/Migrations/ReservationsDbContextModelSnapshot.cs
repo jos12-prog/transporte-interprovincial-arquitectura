@@ -23,6 +23,8 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("ticket_code_seq", "reservations");
+
             modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.Reservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -34,6 +36,14 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasColumnType("uuid")
                         .HasColumnName("agency_id");
 
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Digital")
+                        .HasColumnName("channel");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -42,12 +52,11 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
-                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    b.Property<DateTimeOffset?>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
 
                     b.Property<string>("HoldTokenHash")
-                        .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("hold_token_hash");
@@ -102,6 +111,45 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                     b.HasIndex("ReservationId", "Status");
 
                     b.ToTable("reservation_seats", "reservations");
+                });
+
+            modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.Ticket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ticket_code");
+
+                    b.Property<DateTimeOffset>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at_utc");
+
+                    b.Property<Guid>("ReservationSeatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_seat_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_tickets_ticket_code");
+
+                    b.HasIndex("ReservationSeatId")
+                        .IsUnique();
+
+                    b.ToTable("tickets", "reservations");
                 });
 
             modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.TripSeat", b =>
@@ -164,11 +212,62 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.OwnsOne("TransportPlatform.Modules.Reservations.Domain.Entities.PassengerDetails", "Passenger", b1 =>
+                        {
+                            b1.Property<Guid>("ReservationSeatId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Dni")
+                                .HasMaxLength(8)
+                                .HasColumnType("character varying(8)")
+                                .HasColumnName("dni");
+
+                            b1.Property<string>("FirstNames")
+                                .IsRequired()
+                                .HasMaxLength(160)
+                                .HasColumnType("character varying(160)")
+                                .HasColumnName("first_name");
+
+                            b1.Property<string>("LastNames")
+                                .IsRequired()
+                                .HasMaxLength(160)
+                                .HasColumnType("character varying(160)")
+                                .HasColumnName("last_name");
+
+                            b1.Property<string>("Phone")
+                                .HasMaxLength(9)
+                                .HasColumnType("character varying(9)")
+                                .HasColumnName("phone");
+
+                            b1.HasKey("ReservationSeatId");
+
+                            b1.ToTable("reservation_seats", "reservations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReservationSeatId");
+                        });
+
+                    b.Navigation("Passenger");
+                });
+
+            modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.Ticket", b =>
+                {
+                    b.HasOne("TransportPlatform.Modules.Reservations.Domain.Entities.ReservationSeat", null)
+                        .WithOne("Ticket")
+                        .HasForeignKey("TransportPlatform.Modules.Reservations.Domain.Entities.Ticket", "ReservationSeatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.Reservation", b =>
                 {
                     b.Navigation("Seats");
+                });
+
+            modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.ReservationSeat", b =>
+                {
+                    b.Navigation("Ticket");
                 });
 #pragma warning restore 612, 618
         }

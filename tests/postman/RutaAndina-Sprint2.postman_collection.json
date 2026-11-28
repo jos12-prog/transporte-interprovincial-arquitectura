@@ -49,7 +49,7 @@
     {
       "key": "passengerPassword",
       "type": "string",
-      "value": "RutaAndina-test-2026"
+      "value": ""
     },
     {
       "key": "accessToken",
@@ -154,6 +154,56 @@
     {
       "key": "loginRequestCounter",
       "value": "0",
+      "type": "string"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterTripId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterTripSeatId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterSeatNumber"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterSaleRequestId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterPassengerDni"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterSaleId"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "counterSaleCode"
+    },
+    {
+      "type": "string",
+      "value": "",
+      "key": "conflictRequestId"
+    },
+    {
+      "key": "counterAgencyId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "counterServiceDate",
+      "value": "",
       "type": "string"
     }
   ],
@@ -767,7 +817,7 @@
                   "pm.test('agencias asignadas responden 200', () => pm.response.to.have.status(200));",
                   "const agencies = pm.response.json();",
                   "pm.test('se devuelve al menos una agencia', () => pm.expect(agencies.length).to.be.greaterThan(0));",
-                  "pm.collectionVariables.set('agencyId', agencies[0].agencyId);",
+                  "pm.collectionVariables.set('agencyId', agencies[0].agencyId); pm.collectionVariables.set('counterAgencyId', agencies[0].agencyId);",
                   "pm.collectionVariables.set('otherAgencyId', pm.variables.replaceIn('{{$randomUUID}}'));"
                 ],
                 "type": "text/javascript"
@@ -2007,6 +2057,410 @@
               "listen": "test"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Venta en ventanilla (agent)",
+      "item": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/agencies",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "name": "V0 — Agencia asignada al agente",
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const tomorrow=new Date(Date.now()-5*60*60*1000+24*60*60*1000).toISOString().slice(0,10);pm.collectionVariables.set('counterServiceDate',tomorrow);pm.test('agencias asignadas',()=>{pm.response.to.have.status(200);const a=pm.response.json();pm.expect(a).not.to.be.empty;pm.collectionVariables.set('counterAgencyId',a[0].agencyId);});"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "V1 — Salidas disponibles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('salidas 200 y viaje libre', () => { pm.response.to.have.status(200); const x=pm.response.json().departures.find(d => !d.isCancelled && d.availableSeats > 0 && Date.parse(d.departureAtUtc)>Date.now()); pm.expect(x).to.exist; pm.collectionVariables.set('counterTripId',x.tripId); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/departures?date={{counterServiceDate}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          }
+        },
+        {
+          "name": "V2 — Mapa público sin PII",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('mapa sin datos personales', () => { pm.response.to.have.status(200); pm.expect(pm.response.text()).not.to.match(/passenger|dni|email|phone/i); const seats=pm.response.json().seats.filter(x=>x.status==='Available'); pm.expect(seats.length).to.be.greaterThan(1); pm.collectionVariables.set('counterTripSeatId',seats[0].tripSeatId); pm.collectionVariables.set('counterTripSeatIdWithoutDni',seats[1].tripSeatId); pm.collectionVariables.set('counterPassengerDni',String(Math.floor(10000000+Math.random()*89999999))); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/trips/{{counterTripId}}/seats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          }
+        },
+        {
+          "name": "V2.1 — Celular obligatorio (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('counterSaleRequestId',pm.variables.replaceIn('{{$randomUUID}}'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('sin celular devuelve 400 ProblemDetails',()=>{pm.response.to.have.status(400);pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');pm.expect(pm.response.json().status).to.eql(400);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "body": {
+              "raw": "{\"clientRequestId\":\"{{counterSaleRequestId}}\",\"tripId\":\"{{counterTripId}}\",\"tripSeatIds\":[\"{{counterTripSeatId}}\"],\"passengers\":[{\"dni\":\"{{counterPassengerDni}}\",\"firstNames\":\"[Prueba] Pasajero\",\"lastNames\":\"[Prueba] Ventanilla\"}],\"paymentMethod\":\"Cash\",\"amountReceived\":100,\"operationCode\":null}",
+              "mode": "raw"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales",
+            "method": "POST"
+          }
+        },
+        {
+          "name": "V3 — Crear venta (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('counterSaleRequestId',pm.variables.replaceIn('{{$randomUUID}}'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const sale=pm.response.json();if(sale&&sale.saleId){pm.collectionVariables.set('counterSaleId',sale.saleId);}pm.test('venta creada con pasaje emitido',()=>{pm.response.to.have.status(201);pm.expect(sale.saleCode).to.match(/^RA-V\\d{6}$/);pm.expect(sale.tickets[0].status).to.eql('Issued');});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "body": {
+              "raw": "{\"clientRequestId\":\"{{counterSaleRequestId}}\",\"tripId\":\"{{counterTripId}}\",\"tripSeatIds\":[\"{{counterTripSeatId}}\"],\"passengers\":[{\"dni\":\"{{counterPassengerDni}}\",\"firstNames\":\"[Prueba] Pasajero\",\"lastNames\":\"[Prueba] Ventanilla\",\"phone\":\"987654321\"}],\"paymentMethod\":\"Cash\",\"amountReceived\":100,\"operationCode\":null}",
+              "mode": "raw"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales",
+            "method": "POST"
+          }
+        },
+        {
+          "name": "V3.1 — Venta sin DNI (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('counterNoDniRequestId',pm.variables.replaceIn('{{$randomUUID}}'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const sale=pm.response.json();pm.test('venta sin DNI y con celular emite pasaje',()=>{pm.response.to.have.status(201);pm.expect(sale.tickets[0].status).to.eql('Issued');pm.expect(sale.tickets[0].passengerDni||null).to.eql(null);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "body": {
+              "raw": "{\"clientRequestId\":\"{{counterNoDniRequestId}}\",\"tripId\":\"{{counterTripId}}\",\"tripSeatIds\":[\"{{counterTripSeatIdWithoutDni}}\"],\"passengers\":[{\"dni\":null,\"firstNames\":\"[Prueba] Sin DNI\",\"lastNames\":\"[Prueba] Ventanilla\",\"phone\":\"987654321\"}],\"paymentMethod\":\"Cash\",\"amountReceived\":100,\"operationCode\":null}",
+              "mode": "raw"
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales",
+            "method": "POST"
+          }
+        },
+        {
+          "name": "V4 — Reintento idempotente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('el reintento devuelve la misma venta',()=>{pm.response.to.have.status(201);pm.expect(pm.response.json().saleId).to.eql(pm.collectionVariables.get('counterSaleId'));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "raw": "{\"clientRequestId\":\"{{counterSaleRequestId}}\",\"tripId\":\"{{counterTripId}}\",\"tripSeatIds\":[\"{{counterTripSeatId}}\"],\"passengers\":[{\"dni\":\"{{counterPassengerDni}}\",\"firstNames\":\"[Prueba] Pasajero\",\"lastNames\":\"[Prueba] Ventanilla\",\"phone\":\"987654321\"}],\"paymentMethod\":\"Cash\",\"amountReceived\":100,\"operationCode\":null}",
+              "mode": "raw"
+            },
+            "method": "POST"
+          }
+        },
+        {
+          "name": "V5 — Asiento vendido (409 ProblemDetails)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('asiento ocupado devuelve 409 ProblemDetails',()=>{pm.response.to.have.status(409);pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');pm.expect(pm.response.json().status).to.eql(409);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "raw": "{\"clientRequestId\":\"11111111-1111-4111-8111-111111111111\",\"tripId\":\"{{counterTripId}}\",\"tripSeatIds\":[\"{{counterTripSeatId}}\"],\"passengers\":[{\"dni\":\"{{counterPassengerDni}}\",\"firstNames\":\"[Prueba] Pasajero\",\"lastNames\":\"[Prueba] Ventanilla\",\"phone\":\"987654321\"}],\"paymentMethod\":\"Cash\",\"amountReceived\":100,\"operationCode\":null}",
+              "mode": "raw"
+            },
+            "method": "POST"
+          }
+        },
+        {
+          "name": "V6 — Operaciones propias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('lista operaciones propias',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().sales.some(x=>x.saleId===pm.collectionVariables.get('counterSaleId'))).to.eql(true);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales?date={{serviceDate}}&method=Cash",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          }
+        },
+        {
+          "name": "V7 — Descargar PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('PDF de pasajes',()=>{pm.response.to.have.status(200);pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');pm.expect(pm.response.text().slice(0,4)).to.eql('%PDF');});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales/{{counterSaleId}}/tickets.pdf",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/pdf"
+              }
+            ],
+            "method": "GET"
+          }
+        },
+        {
+          "name": "V8 — Venta ajena (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('venta de otro usuario se oculta',()=>{pm.response.to.have.status(404);pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{counterAgencyId}}/counter-sales/{{counterSaleId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          }
+        },
+        {
+          "name": "V9 — Agencia fuera de alcance (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('otra agencia responde 403 ProblemDetails',()=>{pm.response.to.have.status(403);pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/api/v1/staff/agencies/{{otherAgencyId}}/departures?date={{serviceDate}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          }
         }
       ]
     }

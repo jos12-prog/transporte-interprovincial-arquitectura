@@ -46,10 +46,11 @@ public sealed class CreateReservationHoldUseCase(IReservationRepository reposito
             throw new ReservationNotFoundException("One or more trip seats were not found.");
         }
 
-        var reservation = new Reservation(Guid.NewGuid(), companyId, agencyId,
+        var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId,
             request.TripId, tokenHash, request.TripSeatIds, now);
 
         await repository.CreateHoldAsync(reservation, cancellationToken);
-        return new ReservationHoldResult(reservation.Id, token, reservation.ExpiresAtUtc);
+        return new ReservationHoldResult(reservation.Id, token,
+            reservation.ExpiresAtUtc ?? throw new InvalidOperationException("A digital hold must have an expiration."));
     }
 }
