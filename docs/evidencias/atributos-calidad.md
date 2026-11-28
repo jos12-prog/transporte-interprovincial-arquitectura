@@ -1,5 +1,4 @@
-# Evaluación de atributos de calidad — RutaAndina (Sprint 2)
-
+# Evaluación de atributos de calidad — RutaAndina 
 Este documento resume cómo se evaluaron los atributos de calidad definidos en el Sprint 1 (`docs/01-analisis-de-sistema/08-escenarios-atributos-calidad.md`, escenarios EQ-01 a EQ-10) y qué se obtuvo. Todas las cifras son de ejecuciones reales en local (Windows + Docker Compose) del **2026-11-26**, salvo EQ-02, medido el 2026-11-22. Son mediciones de esta máquina, no garantías para otro hardware.
 
 ## 1. Atributos que evaluamos
@@ -14,10 +13,10 @@ Este documento resume cómo se evaluaron los atributos de calidad definidos en e
 | Reserva temporal | EQ-05 | Retención de 10 min y liberación automática del asiento | Duración del hold y tiempo máximo de liberación | xUnit + Testcontainers |
 | Caché | EQ-08 | Que las búsquedas repetidas se atiendan desde Redis | % de respuestas `X-Cache: HIT` | k6 |
 | Fiabilidad | — | Respuestas correctas de los endpoints | % de solicitudes y aserciones exitosas | Postman/Newman, k6 |
-| Funcionalidad | — | Flujos de la API: búsqueda, asientos, holds, login, administración y catálogo | Casos aprobados y fallidos | Postman/Newman, Jest API |
-| Seguridad básica | — | Rechazo de accesos inválidos y abuso de login | Respuestas 401, 409 y 429 esperadas | Postman/Newman |
+| Funcionalidad | — | Flujos de la API: búsqueda, asientos, holds, login, administración, catálogo y venta en ventanilla | Casos aprobados y fallidos | Postman/Newman, Jest API |
+| Seguridad básica | — | Rechazo de accesos inválidos y abuso de login | Respuestas 401, 403, 404, 409 y 429 esperadas | Postman/Newman |
 | Mantenibilidad | — | Organización por capas y cobertura de pruebas | Reglas de arquitectura; cobertura de líneas, ramas, funciones | NetArchTest, xUnit + coverlet, Jest |
-| Pagos, notificaciones, auditoría | EQ-06, EQ-07, EQ-10 | Consistencia de pagos, envío asíncrono y trazabilidad | Ver Sprint 1 | Sprint 3 |
+| Pagos, notificaciones, auditoría | EQ-06, EQ-07, EQ-10 | Consistencia de pagos, envío asíncrono y trazabilidad | Ver Sprint 1 | Sprint 3 (el pago presencial en ventanilla ya está en el Sprint 2) |
 
 ## 2. Criterios de aceptación
 
@@ -38,7 +37,7 @@ Los objetivos vienen de los escenarios del Sprint 1. Donde la referencia del cur
 ## 3. Herramientas
 
 - **k6** (`tests/performance/`): `search-load.js` corre 45 s con 200 VUs (tramo de aceptación con umbrales) y luego sube hasta 2.000 VUs (tramo exploratorio). `seat-hold-concurrency.js` lanza 50 VUs contra el mismo asiento. Se exporta el resumen JSON y un reporte HTML con gráficos (`K6_WEB_DASHBOARD`).
-- **Postman / Newman** (`tests/postman/`): 58 solicitudes con aserciones de estado, cuerpo y cabeceras, incluidos los casos de error.
+- **Postman / Newman** (`tests/postman/`): 70 solicitudes y 104 aserciones (2026-11-28) con aserciones de estado, cuerpo y cabeceras, incluidos los casos de error.
 - **Jest**: pruebas del frontend (React Testing Library) y pruebas de caja negra contra la API real (`tests/api/`).
 - **xUnit + Testcontainers** (`tests/Unit`, `tests/Integration`): reglas de negocio y pruebas contra PostgreSQL y Redis reales en contenedores. **NetArchTest** (`tests/Architecture`) comprueba las capas.
 - **GitHub Actions** (`.github/workflows/ci.yml`): ejecuta backend, frontend, API con Newman y k6, y `openspec validate` en cada push.
@@ -54,16 +53,16 @@ Los objetivos vienen de los escenarios del Sprint 1. Donde la referencia del cur
 | **EQ-04** búsqueda con Redis detenido, 200 VUs | Sigue respondiendo | p95 **157,57 ms**, **0 %** de errores, 100 % MISS (va a PostgreSQL) | ✅ Cumple | [15a](capturas/15a-k6-umbrales-redis-desactivado.png), [JSON](search-load-redis-disabled-2026-11-26.json), [HTML](k6-busqueda-redis-desactivado.html) |
 | **EQ-04** Redis detenido, rampa hasta 2.000 VUs | Sin umbral | 230.050 solicitudes, **1.586 req/s**, p95 **1,28 s**, **0 %** de errores | ⚠️ Sin errores, pero p95 > 500 ms | [15b](capturas/15b-k6-resultados-redis-desactivado.png) |
 | **EQ-04** disponibilidad mensual 99,5 % | 99,5 % | No medible en local | ⏳ Requiere despliegue (Sprint 3) | — |
-| **EQ-02** mismo asiento, 50 VUs simultáneos | Máx. 1 reserva activa | **1** HTTP 200 y **49** HTTP 409; 0 respuestas inesperadas; 51/51 checks | ✅ Cumple | [concurrencia-eq02.md](concurrencia-eq02.md), [JSON](concurrencia-eq02-summary.json) |
-| **EQ-03** aislamiento entre empresas y agencias | 100 % rechazados | 100 % de los casos probados rechazados | ✅ Cumple en los casos probados | `AgencyAdminCanScheduleWithFareAndCancelWhileAgentIsForbidden`, `SaveRouteRejectsUnauthorizedAgencyScope`, `CatalogQueriesValidateScopeBeforeReturningCompanyAndAgencyData`; [03b](capturas/03b-pruebas-backend.png) |
+| **EQ-02** mismo asiento, 50 VUs simultáneos | Máx. 1 reserva activa | **1** HTTP 200 y **49** HTTP 409; 0 respuestas inesperadas; 51/51 checks. Venta en ventanilla (2026-11-28): dos ventas paralelas del mismo asiento → una sola confirmada; asiento retenido o vendido → 409 (Integration 20/20) | ✅ Cumple | [concurrencia-eq02.md](concurrencia-eq02.md), [JSON](concurrencia-eq02-summary.json) |
+| **EQ-03** aislamiento entre empresas y agencias | 100 % rechazados | 100 % de los casos probados rechazados; en ventanilla (2026-11-28): sin token → 401, `super_admin` o agencia ajena → 403, venta o PDF de otro agente → 404 | ✅ Cumple en los casos probados | `CounterSalesApiAuthorizationTests` ([16](capturas/16-integration-counter-sales.png), [17](capturas/17-jest-api-counter-sales.png)), `AgencyAdminCanScheduleWithFareAndCancelWhileAgentIsForbidden`, `SaveRouteRejectsUnauthorizedAgencyScope`, `CatalogQueriesValidateScopeBeforeReturningCompanyAndAgencyData`; [03b](capturas/03b-pruebas-backend.png) |
 | **EQ-05** hold de 10 min y liberación automática | 10 min; ≤ 30 s | Hold de **10 min**; el worker revisa cada **10 s**; liberación verificada, también con dos workers a la vez | ✅ Cumple | `ReservationCreatesHeldSeatsAndExpiresTenMinutesAfterCreation`, `ExpirationWorkerReleasesExpiredSeat`, `ConcurrentExpirationWorkersExpireAndReleaseEachHoldOnce` |
 | **EQ-09** duplicar instancias del backend | Mantener EQ-01 | La rampa a 2.000 VUs corrió con **1 instancia** | ⏳ Parcial: falta comparar 1 vs 2 réplicas | Sprint 3 |
-| **Fiabilidad / funcionalidad** Postman | 100 % aprobados | **58/58** solicitudes, **92/92** aserciones, 0 fallas, 21 ms de promedio | ✅ Cumple | [01](capturas/01-newman.png), [JSON](postman-agency-catalog.json) |
+| **Fiabilidad / funcionalidad** Postman | 100 % aprobados | **70/70** solicitudes, **104/104** aserciones, 0 fallas (2026-11-28); medición anterior 58/92 | ✅ Cumple | [18](capturas/18-newman-counter-sales.png), [JSON](postman-counter-sales.json), [01](capturas/01-newman.png) |
 | **Seguridad básica** casos de error | Respuesta esperada | 401 sin sesión y con login incorrecto, 409 por vehículo ocupado y 429 tras superar el límite de intentos por IP | ✅ Cumple | [01](capturas/01-newman.png) |
-| **Mantenibilidad** cobertura del backend | ≥ 80 % líneas | **81,3 %** líneas (5.021/6.169), **69,6 %** ramas; 85 unitarias, 2 de arquitectura y 17 de integración aprobadas | ✅ Líneas; ramas por debajo | [03](capturas/03-cobertura-backend.png), [03b](capturas/03b-pruebas-backend.png) |
-| **Mantenibilidad** cobertura del frontend | ≥ 80 % líneas | **83,11 %** líneas, 75,22 % sentencias, 63,99 % ramas, 68,44 % funciones; **72/72** pruebas | ✅ Líneas; ramas por debajo | [04](capturas/04-cobertura-frontend.png), [04b](capturas/04b-cobertura-frontend-resumen.png) |
-| **Integración continua** | Pipeline en verde | CI #24 de `main` en verde; el #21 falló y se corrigió en el #22 | ✅ Cumple | [05](capturas/05-actions.png) |
-| **EQ-06** pagos, **EQ-07** WhatsApp, **EQ-10** auditoría | Ver Sprint 1 | No implementados en este sprint | ⏳ Sprint 3 | — |
+| **Mantenibilidad** cobertura del backend | ≥ 80 % líneas | **81,3 %** líneas (5.021/6.169), **69,6 %** ramas, medido el 26/11 con 85 unitarias, 2 de arquitectura y 17 de integración. Al 2026-11-28 pasan 121 unitarias, 2 de arquitectura e Integration 20/20 de ventanilla; el CI publica el reporte de cobertura actualizado como artefacto `backend-coverage` | ✅ Líneas; ramas por debajo | [03](capturas/03-cobertura-backend.png), [03b](capturas/03b-pruebas-backend.png) |
+| **Mantenibilidad** cobertura del frontend | ≥ 80 % líneas | **83,39 %** líneas (909/1.090), 74,79 % sentencias, 63,65 % ramas, 67,82 % funciones; **80/80** pruebas en 11 suites (2026-11-28). Medición anterior (26/11): 83,11 % líneas con 72/72 | ✅ Líneas; ramas por debajo | [04](capturas/04-cobertura-frontend.png), [04b](capturas/04b-cobertura-frontend-resumen.png) |
+| **Integración continua** | Pipeline en verde | CI #24 de `main` en verde; el #21 falló y se corrigió en el #22. En add-counter-sales el #27 falló (variable de Newman y prueba sensible al tiempo) y se corrigió en el #28; `merge: add-counter-sales` en verde | ✅ Cumple | [05](capturas/05-actions.png) |
+| **EQ-06** pagos, **EQ-07** WhatsApp, **EQ-10** auditoría | Ver Sprint 1 | Pago presencial en ventanilla (efectivo, Yape/Plin, POS) atómico con la venta y evento Outbox sin datos personales (2026-11-28); pago en línea, WhatsApp y auditoría no implementados | ⏳ Parcial: resto en Sprint 3 | [evidencias add-counter-sales](README.md#add-counter-sales) |
 
 ### Comparación con y sin caché (misma máquina, mismo perfil)
 
