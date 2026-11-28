@@ -54,7 +54,7 @@ Alternativas descartadas: dos transacciones locales con compensaciones (permiten
 - `payments`: `sale_id`, método `Cash`/`YapePlin`/`Pos`, estado `Approved`, total, importe recibido y vuelto (efectivo), código de operación (Yape/Plin o POS), fecha UTC. El código es obligatorio de 4–30 caracteres para esos dos métodos.
 - `outbox_messages`: `id`, `event_type`, `payload jsonb`, `occurred_at_utc`, `processed_at_utc` nullable. El payload no lleva DNI, nombres, apellidos ni celular; contiene identificadores de venta/viaje/tenant, código de venta, método, total y códigos de pasajes solo si son necesarios al consumidor.
 
-**Precios y validación:** `Trip.Price` es el snapshot en PEN y se multiplica por asientos; el navegador nunca determina el importe. DNI son ocho dígitos; celular opcional son nueve dígitos empezando por 9. Se valida en Application y se revalida dentro de la confirmación transaccional lo que pueda cambiar concurrentemente.
+**Precios y validación:** `Trip.Price` es el snapshot en PEN y se multiplica por asientos; el navegador nunca determina el importe. Nombres y apellidos son obligatorios. El celular es obligatorio y debe tener nueve dígitos empezando por 9; el DNI es opcional y, si se informa, debe tener ocho dígitos. La obligatoriedad del celular vive en el dominio, no en la columna PostgreSQL, que permanece nullable para permitir filas existentes de Development sin celular. Se valida en Application y se revalida dentro de la confirmación transaccional lo que pueda cambiar concurrentemente.
 
 ### 4. Idempotencia y códigos
 
@@ -78,9 +78,9 @@ Se aplican `[Authorize(Policy = "AgencyScope", Roles = "agent,agency_admin")]` (
 
 ### 6. Generación del PDF
 
-MI05 Infraestructura crea un servicio `ITicketPdfGenerator` que arma una página por `Ticket` con QuestPDF y un QR generado por QRCoder. El QR codifica únicamente `ticket_code`; nunca DNI o nombre. PDF: empresa, ruta y fecha/hora de Lima, número/piso, pasajero, DNI, monto/método, agente y agencia. QuestPDF queda con licencia Community configurada al arrancar. Las versiones van en `src/backend/Directory.Packages.props`.
+MI05 Infraestructura crea un servicio `ITicketPdfGenerator` que arma una página por `Ticket` con QuestPDF y un QR generado por QRCoder. El QR codifica únicamente `ticket_code`; nunca DNI o nombre. PDF: empresa, ruta y fecha/hora de Lima, número/piso, pasajero, DNI solo si fue registrado, monto/método en español, agente y agencia. QuestPDF queda con licencia Community configurada al arrancar. Las versiones van en `src/backend/Directory.Packages.props`.
 
-La etapa runtime de `src/backend/Host/Dockerfile` instalará `fonts-dejavu-core` junto a curl mediante `apt-get install --yes --no-install-recommends curl fonts-dejavu-core`. QuestPDF usará la familia `DejaVu Sans` como estilo por defecto; DejaVu tiene licencia libre y es redistribuible. El runner Ubuntu de CI ya trae esta fuente.
+QuestPDF 2026.9.x no usa fuentes del sistema; el PDF usa Lato, incluida en el paquete QuestPDF (licencia SIL OFL, soporta tildes y ñ), por lo que funciona igual en Windows, CI y la imagen aspnet:8.0 sin instalar fuentes.
 
 ### 7. UI y referencias visuales
 
@@ -92,6 +92,12 @@ Implementar con `StaffShell`, `SeatLayoutView`, `src/frontend/src/lib/format.ts`
 - Emitido: abrir/imprimir PDF, Nueva venta con F2; WhatsApp deshabilitado “Disponible próximamente”. No implementar F4/autocompletado aunque aparezca en la referencia Stitch.
 - Mis operaciones: fecha, filtros de estado/método, tabla de ventas propias y totales por forma de pago.
 - Se conserva la filosofía de movimiento de `DESIGN.md`; la emisión puede usar su transición breve con alternativa de movimiento reducido.
+
+**Decisión del usuario (2026-11-28):** la pantalla de venta reúne mapa de asientos y datos de cada pasajero en una sola vista. Para cada asiento seleccionado, el formulario sigue el orden Nombres, Apellidos, Celular obligatorio y DNI opcional. El cobro pasa a botones de método con iconos; la confirmación enumera pasajes y usa etiquetas en español. La interfaz muestra el teléfono con prefijo visual `+51`, sin incorporarlo al valor almacenado.
+
+**Decisión del usuario (2026-11-28):** al vender dos o más asientos, el agente puede registrar los datos asiento por asiento o elegir `Un solo nombre para todos`. El modo titular replica los mismos datos de pasajero en la solicitud de cada asiento y mantiene el mismo contrato de API; al volver al modo individual, esos datos completan solo los campos vacíos. `GET Mis operaciones` incluye `DepartureAtUtc` para identificar el horario del viaje, separado de la hora en que se registró la venta.
+
+El panel y Mis operaciones deben presentar importes desglosados por método, estado “Emitido”, viaje con hora y destino, acceso visible a reimpresión PDF y detalle con el método localizado. El nombre del vehículo se muestra separado del modelo solo cuando son distintos.
 
 ### 8. Tests y migración
 

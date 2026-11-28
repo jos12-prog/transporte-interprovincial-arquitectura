@@ -1,10 +1,10 @@
-# Spec Delta
+# Counter Sales Specification
 
 ## Purpose
 
 Permite al personal autorizado vender pasajes en ventanilla usando el inventario común de asientos, registrar el pago presencial y emitir comprobantes sin sobreventa ni datos parciales.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Acceso y ámbito de las operaciones de ventanilla
 La API SHALL autorizar ventas a `agent` y `agency_admin` mediante `AgencyScope`, validar la agencia de ruta y token, y limitar cada agente a sus propias operaciones; `super_admin` no SHALL vender.
@@ -49,10 +49,14 @@ La interfaz SHALL reutilizar el mapa `GET /api/v1/trips/{tripId}/seats` y permit
 
 #### Scenario: Registrar pasajero por asiento
 - **WHEN** el agente prepara una venta con uno o varios asientos
-- **THEN** puede asociar a cada asiento DNI de ocho dígitos y nombres y apellidos; el celular es opcional y, si se informa, tiene nueve dígitos y empieza en 9.
+- **THEN** puede asociar a cada asiento nombres y apellidos obligatorios, un celular obligatorio de nueve dígitos que empieza en 9 y un DNI opcional de ocho dígitos.
+
+#### Scenario: Usar los mismos datos para todos los asientos
+- **WHEN** el agente selecciona dos o más asientos y elige `Un solo nombre para todos`
+- **THEN** registra una sola vez nombres, apellidos, celular obligatorio y DNI opcional; la solicitud envía esos datos para cada asiento y se emite un pasaje por asiento con esos datos.
 
 #### Scenario: Cantidad o datos de pasajero inválidos
-- **WHEN** la solicitud contiene cero o más de diez asientos, DNI inválido, datos obligatorios ausentes o celular con formato inválido
+- **WHEN** la solicitud contiene cero o más de diez asientos, nombres o apellidos ausentes, celular ausente o inválido, o un DNI informado que no tiene ocho dígitos
 - **THEN** la API responde HTTP 400 con `ProblemDetails` y no persiste cambios.
 
 ### Requirement: Cobro presencial y cálculo del total
@@ -108,7 +112,7 @@ Cada venta SHALL tener un código legible y único; cada asiento SHALL tener un 
 
 #### Scenario: Descargar pasajes emitidos
 - **WHEN** el agente autorizado abre o descarga el PDF de una venta propia
-- **THEN** recibe un PDF con una página por pasajero que incluye empresa, ruta, horario local, asiento y piso, pasajero y DNI, importe, método, agente y agencia; el QR contiene solo el código de ese pasaje.
+- **THEN** recibe un PDF con una página por pasajero que incluye empresa, ruta, horario local, asiento y piso, pasajero, importe, método en español, agente y agencia; el DNI se imprime solo si fue registrado y el QR contiene solo el código de ese pasaje.
 
 #### Scenario: Imprimir o enviar por WhatsApp
 - **WHEN** se muestra la confirmación de venta
@@ -119,7 +123,7 @@ La API SHALL permitir consultar las ventas del usuario autenticado por fecha, es
 
 #### Scenario: Consultar Mis operaciones
 - **WHEN** el agente consulta operaciones sin fecha o con fecha y filtros opcionales
-- **THEN** recibe únicamente sus ventas de esa agencia con hora, código, pasajero principal, viaje, asientos, método, importe y estado, además de sus totales.
+- **THEN** recibe únicamente sus ventas de esa agencia con hora, código, pasajero principal, viaje y su fecha y hora de salida, asientos, método, importe y estado, además de sus totales.
 
 #### Scenario: Consultar operaciones de otra agencia
 - **WHEN** un agente modifica el `agencyId` de la ruta para acceder a otra agencia

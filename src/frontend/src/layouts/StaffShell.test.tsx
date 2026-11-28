@@ -61,6 +61,21 @@ function renderPlatformShell(initialEntry = '/superadmin') {
   );
 }
 
+function renderAgentShell(initialEntry = '/agente/venta/trip-1') {
+  mockUseAuth.mockReturnValue({ session: { ...session, user: { ...session.user, role: 'agent' } }, setSession: jest.fn(), signOut });
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Routes>
+        <Route element={<StaffShell role="Agente/Vendedor" />} path="/agente">
+          <Route element={<p>Panel de ventanilla</p>} index />
+          <Route element={<p>Nueva venta</p>} path="venta/:tripId" />
+          <Route element={<p>Operaciones</p>} path="operaciones" />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe('StaffShell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -77,6 +92,14 @@ describe('StaffShell', () => {
     expect(await screen.findByRole('button', { name: 'Agencia activa' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agencia activa' }).closest('header')).toBeInTheDocument();
     expect(screen.queryByText('Agencia activa', { selector: 'label' })).not.toBeInTheDocument();
+  });
+
+  it('shows the ventanilla navigation and agency selector with the sales module active', async () => {
+    renderAgentShell();
+    expect(await screen.findByRole('link', { name: 'Nueva venta' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Ventanilla' })).not.toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Mis operaciones' })).not.toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('button', { name: 'Agencia activa' })).toHaveTextContent('Terminal Norte – Huamanga');
   });
 
   it.each([

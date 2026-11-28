@@ -56,7 +56,7 @@ builder.Services.AddRateLimiter(options =>
         {
             Status = StatusCodes.Status429TooManyRequests,
             Title = "Se excedió el límite de solicitudes."
-        }, cancellationToken);
+        }, options: null, contentType: "application/problem+json", cancellationToken);
     };
 });
 builder.Services.AddProblemDetails();
@@ -67,6 +67,12 @@ builder.Services.AddReservationsInfrastructure(builder.Configuration);
 builder.Services.AddScoped<TransportPlatform.Modules.TransportScheduling.Application.Contracts.ITripSchedulingCoordinator, EfTripSchedulingCoordinator>();
 builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Modules.ITripReservationGuard, EfTripReservationGuard>();
 builder.Services.AddSalesPaymentsInfrastructure(builder.Configuration);
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.CreateCounterSaleUseCase>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.GetCounterDeparturesUseCase>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.GetCounterSalesUseCase>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTransactionCoordinator, CounterSaleTransactionCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTripReader, EfCounterSaleTripReader>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSalesReadRepository, EfCounterSalesReadRepository>();
 builder.Services.AddQueriesReportsInfrastructure(builder.Configuration);
 builder.Services.AddAuditNotificationsInfrastructure(builder.Configuration);
 builder.Services.AddControllers()
@@ -97,6 +103,7 @@ builder.Services.AddSwaggerGen(options =>
         typeof(TransportPlatform.Modules.Reservations.Presentation.PresentationAssemblyMarker).Assembly
         ,typeof(TransportPlatform.Modules.TransportScheduling.Presentation.PresentationAssemblyMarker).Assembly
         ,typeof(TransportPlatform.Modules.IdentityAccess.Presentation.PresentationAssemblyMarker).Assembly
+        ,typeof(TransportPlatform.Modules.SalesPayments.Presentation.PresentationAssemblyMarker).Assembly
     };
     foreach (var assembly in documentedAssemblies)
     {

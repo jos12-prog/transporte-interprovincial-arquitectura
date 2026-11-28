@@ -14,10 +14,11 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         builder.Property(reservation => reservation.CompanyId).HasColumnName("company_id").IsRequired();
         builder.Property(reservation => reservation.AgencyId).HasColumnName("agency_id").IsRequired();
         builder.Property(reservation => reservation.TripId).HasColumnName("trip_id").IsRequired();
+        builder.Property(reservation => reservation.Channel).HasColumnName("channel").HasConversion<string>().HasMaxLength(16).HasDefaultValue(TransportPlatform.Modules.Reservations.Domain.Enums.ReservationChannel.Digital).IsRequired();
         builder.Property(reservation => reservation.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
-        builder.Property(reservation => reservation.HoldTokenHash).HasColumnName("hold_token_hash").HasMaxLength(128).IsRequired();
+        builder.Property(reservation => reservation.HoldTokenHash).HasColumnName("hold_token_hash").HasMaxLength(128);
         builder.Property(reservation => reservation.CreatedAtUtc).HasColumnName("created_at_utc").IsRequired();
-        builder.Property(reservation => reservation.ExpiresAtUtc).HasColumnName("expires_at_utc").IsRequired();
+        builder.Property(reservation => reservation.ExpiresAtUtc).HasColumnName("expires_at_utc");
         builder.HasMany(reservation => reservation.Seats).WithOne().HasForeignKey(seat => seat.ReservationId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(reservation => reservation.Seats).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasIndex(reservation => new { reservation.CompanyId, reservation.AgencyId, reservation.TripId });

@@ -35,7 +35,7 @@ describe('role routes and layouts', () => {
     if (role === 'super_admin') {
       expect(await screen.findByRole('heading', { level: 1, name: 'Empresas de transporte' })).toBeInTheDocument();
     } else {
-      expect(screen.getByRole('heading', { level: 1, name: role === 'agency_admin' ? 'Rutas' : title })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: role === 'agency_admin' ? 'Rutas' : role === 'agent' ? 'Salidas de la agencia' : title })).toBeInTheDocument();
     }
     expect(screen.getByRole('button', { name: /cerrar sesión/i })).toBeInTheDocument();
   });
@@ -48,7 +48,7 @@ describe('role routes and layouts', () => {
 
   it('redirects a staff role to its own home instead of another staff role route', () => {
     renderRoute('/admin-agencia', 'agent');
-    expect(screen.getByRole('heading', { level: 1, name: 'Agente/Vendedor' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Salidas de la agencia' })).toBeInTheDocument();
   });
 
   it('sends anonymous staff users to staff login', () => {

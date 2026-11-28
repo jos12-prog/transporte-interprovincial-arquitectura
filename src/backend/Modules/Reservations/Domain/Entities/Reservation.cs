@@ -13,22 +13,26 @@ public sealed class Reservation
     public Guid CompanyId { get; private set; }
     public Guid AgencyId { get; private set; }
     public Guid TripId { get; private set; }
+    public ReservationChannel Channel { get; private set; }
     public ReservationStatus Status { get; private set; }
-    public string HoldTokenHash { get; private set; } = string.Empty;
+    public string? HoldTokenHash { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
-    public DateTimeOffset ExpiresAtUtc { get; private set; }
+    public DateTimeOffset? ExpiresAtUtc { get; private set; }
     public IReadOnlyCollection<ReservationSeat> Seats => _seats.AsReadOnly();
 
     private Reservation()
     {
     }
 
-    public Reservation(
+    private Reservation(
         Guid id,
         Guid companyId,
         Guid agencyId,
         Guid tripId,
-        string holdTokenHash,
+        ReservationChannel channel,
+        ReservationStatus status,
+        string? holdTokenHash,
+        DateTimeOffset? expiresAtUtc,
         IEnumerable<Guid> tripSeatIds,
         DateTimeOffset createdAt)
     {
@@ -36,11 +40,6 @@ public sealed class Reservation
         if (id == Guid.Empty || companyId == Guid.Empty || agencyId == Guid.Empty || tripId == Guid.Empty)
         {
             throw new ArgumentException("Reservation and tenant identifiers are required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(holdTokenHash))
-        {
-            throw new ArgumentException("A hold token hash is required.", nameof(holdTokenHash));
         }
 
         var seatIds = tripSeatIds.ToArray();
@@ -58,11 +57,56 @@ public sealed class Reservation
         CompanyId = companyId;
         AgencyId = agencyId;
         TripId = tripId;
-        Status = ReservationStatus.Held;
+        Channel = channel;
+        Status = status;
         HoldTokenHash = holdTokenHash;
         CreatedAtUtc = createdAt.ToUniversalTime();
-        ExpiresAtUtc = CreatedAtUtc.Add(HoldDuration);
-        _seats.AddRange(seatIds.Select(seatId => new ReservationSeat(Id, seatId)));
+        ExpiresAtUtc = expiresAtUtc?.ToUniversalTime();
+        _seats.AddRange(seatIds.Select(seatId => new ReservationSeat(Id, seatId, status)));
+    }
+
+    public static Reservation CreateDigitalHold(
+        Guid id,
+        Guid companyId,
+        Guid agencyId,
+        Guid tripId,
+        string holdTokenHash,
+        IEnumerable<Guid> tripSeatIds,
+        DateTimeOffset createdAt)
+    {
+        if (string.IsNullOrWhiteSpace(holdTokenHash))
+        {
+            throw new ArgumentException("A hold token hash is required.", nameof(holdTokenHash));
+        }
+
+        var createdAtUtc = createdAt.ToUniversalTime();
+        return new Reservation(id, companyId, agencyId, tripId, ReservationChannel.Digital,
+            ReservationStatus.Held, holdTokenHash, createdAtUtc.Add(HoldDuration), tripSeatIds, createdAtUtc);
+    }
+
+    public static Reservation CreateCounterConfirmed(
+        Guid id,
+        Guid companyId,
+        Guid agencyId,
+        Guid tripId,
+        IEnumerable<Guid> tripSeatIds,
+        DateTimeOffset createdAt) =>
+        new(id, companyId, agencyId, tripId, ReservationChannel.Counter,
+            ReservationStatus.Confirmed, null, null, tripSeatIds, createdAt);
+
+    public void Confirm()
+    {
+        if (Channel != ReservationChannel.Digital || Status != ReservationStatus.Held)
+        {
+            throw new InvalidOperationException($"Reservation cannot transition from {Status} on channel {Channel} to Confirmed.");
+        }
+
+        foreach (var seat in _seats)
+        {
+            seat.TransitionTo(ReservationStatus.Confirmed);
+        }
+
+        Status = ReservationStatus.Confirmed;
     }
 
     public void Cancel()
@@ -77,7 +121,7 @@ public sealed class Reservation
             throw new InvalidOperationException($"Reservation cannot expire from {Status}.");
         }
 
-        if (now.ToUniversalTime() < ExpiresAtUtc)
+        if (ExpiresAtUtc is null || now.ToUniversalTime() < ExpiresAtUtc.Value)
         {
             throw new InvalidOperationException("Reservation cannot expire before its hold duration has elapsed.");
         }
@@ -87,7 +131,7 @@ public sealed class Reservation
 
     private void TransitionHeldTo(ReservationStatus status)
     {
-        if (Status != ReservationStatus.Held)
+        if (Channel != ReservationChannel.Digital || Status != ReservationStatus.Held)
         {
             throw new InvalidOperationException($"Reservation cannot transition from {Status} to {status}.");
         }

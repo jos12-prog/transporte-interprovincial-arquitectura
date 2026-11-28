@@ -107,3 +107,54 @@ docker compose down
 ```
 
 Espera a que `docker compose ps` muestre los servicios healthy y que `/health` muestre `postgresql`, `redis` y `rabbitmq` saludables antes de Newman. El test Newman queda registrado en `docs/evidencias/postman-sprint2.json`.
+
+## add-counter-sales
+
+### Qué se verificó
+
+- MI04/MI05: Integration **20/20** (verificado por el usuario), incluidos venta, retención, concurrencia, idempotencia, privacidad, PDF y cancelación.
+- Jest API contra la API real: **14/14** tras reconstruir Docker (2026-11-28), incluida la aserción de `departureAtUtc` en Mis operaciones. Newman: verificación reportada por el usuario de **70 requests, 104/104 aserciones y 0 fallos**, en [postman-counter-sales.json](postman-counter-sales.json).
+- El PDF descargado desde el contenedor corresponde al pasaje **RA-T000013**, sin DNI registrado y con método **Efectivo**.
+- Verificación local de esta iteración: build .NET sin restore **0 errores** (8 advertencias NU1900 por no alcanzar nuget.org para metadatos de vulnerabilidad); Unit **121/121**; Architecture **2/2**; build frontend correcto; Jest frontend **11 suites, 80/80**.
+- La decisión de captura de pasajero permite DNI opcional y requiere nombres, apellidos y celular. QuestPDF 2026.9.x usa Lato incluido en el paquete, no fuentes del sistema.
+- Evidencia para repetir/verificar: [Integration de flujo](../../tests/Integration/CounterSalesWorkflowApiTests.cs), [autorización Integration](../../tests/Integration/CounterSalesApiAuthorizationTests.cs), [Jest API](../../tests/api/src/counter-sales.test.ts), [colección Postman](../../tests/postman/RutaAndina-Sprint2.postman_collection.json) y [guía Postman/Newman](../../tests/postman/README.md).
+
+Capturas de evidencia:
+
+- [16 — Integration de venta](capturas/16-integration-counter-sales.png)
+- [17 — Jest API](capturas/17-jest-api-counter-sales.png)
+- [18 — Newman](capturas/18-newman-counter-sales.png)
+- [19 — PDF del pasaje](capturas/19-pdf-pasaje.png)
+- [20 — Panel de ventanilla](capturas/20-ui-panel-ventanilla.png)
+- [21 — Venta y asientos](capturas/21-ui-venta-asientos.png)
+- [22 — Cobro](capturas/22-ui-cobro.png)
+- [23 — Pasajes emitidos](capturas/23-ui-emitido.png)
+- [24 — Mis operaciones](capturas/24-ui-mis-operaciones.png)
+
+### Comandos de verificación
+
+Comandos usados desde PowerShell en la raíz del repositorio:
+
+```powershell
+$env:MSBUILDDISABLENODEREUSE='1'
+$env:DOTNET_CLI_USE_MSBUILD_SERVER='0'
+dotnet build src/backend/TransportPlatform.sln --no-restore -m:1 -nodeReuse:false
+dotnet test tests/Unit/TransportPlatform.Unit.Tests.csproj --no-restore -m:1 -nodeReuse:false
+dotnet test tests/Architecture/TransportPlatform.Architecture.Tests.csproj --no-restore -m:1 -nodeReuse:false
+npm --prefix src/frontend run build
+npm --prefix src/frontend test -- --runInBand
+openspec validate --all --strict
+```
+
+Integration, Jest API, Newman y descarga del PDF se ejecutaron contra el entorno con Docker por el usuario; no se repiten en esta verificación local.
+
+### Criterios de la rúbrica relacionados
+
+| Criterio | Evidencia |
+|---|---|
+| [1. Problema y requerimientos](../criterios-evaluacion.md#1-problema-y-requerimientos) | Venta presencial, cobro y emisión de pasajes, con límites de agencia/agente. |
+| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Proposal, design, tasks y delta spec](../../openspec/changes/add-counter-sales/). |
+| [5. Pruebas unitarias e integración](../criterios-evaluacion.md#5-pruebas-unitarias-e-integracion) | Unit **121/121**, Architecture **2/2**, Integration **20/20**; PDF descargado desde el contenedor. |
+| [6. Pruebas End to End](../criterios-evaluacion.md#6-pruebas-end-to-end) | Jest frontend **80/80**; Jest API **14/14**; Newman **104/104 aserciones** sin fallos. |
+| [7. Interfaz y UX](../criterios-evaluacion.md#7-interfaz-y-ux) | Capturas 19–24: PDF, panel de ventanilla, venta, cobro, emisión y operaciones. |
+

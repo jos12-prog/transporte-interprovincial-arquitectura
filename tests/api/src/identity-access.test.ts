@@ -81,6 +81,24 @@ describe('identity-access HTTP contract', () => {
   });
 
   it('blocks the sixth failed identifier attempt and the twenty-first request from one IP', async () => {
+    let windowBlocked: Response | undefined;
+    for (let attempt = 1; attempt <= 25; attempt += 1) {
+      const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: `window-sync-${unique}-${attempt}@example.test`, password: 'wrong-password' }),
+      });
+      if (response.status === 429) {
+        windowBlocked = response;
+        break;
+      }
+      expect(response.status).toBe(401);
+    }
+
+    expect(windowBlocked).toBeDefined();
+    const retryAfter = Number(windowBlocked!.headers.get('retry-after'));
+    expect(retryAfter).toBeGreaterThan(0);
+    await new Promise(resolve => setTimeout(resolve, (retryAfter + 1) * 1_000));
+
     const account = `locked-${unique}@example.test`;
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
@@ -95,9 +113,10 @@ describe('identity-access HTTP contract', () => {
     });
     expect(accountBlocked.status).toBe(429);
     expect(accountBlocked.headers.get('retry-after')).toBeTruthy();
+    expect(accountBlocked.headers.get('content-type')).toContain('application/problem+json');
     expect((await accountBlocked.json()).status).toBe(429);
 
-    for (let requestNumber = 9; requestNumber <= 20; requestNumber += 1) {
+    for (let requestNumber = 7; requestNumber <= 20; requestNumber += 1) {
       const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: `ip-${unique}-${requestNumber}@example.test`, password: 'wrong-password' }),
@@ -110,6 +129,7 @@ describe('identity-access HTTP contract', () => {
     });
     expect(ipBlocked.status).toBe(429);
     expect(ipBlocked.headers.get('retry-after')).toBeTruthy();
+    expect(ipBlocked.headers.get('content-type')).toContain('application/problem+json');
     expect((await ipBlocked.json()).status).toBe(429);
-  });
+  }, 90_000);
 });
