@@ -9,14 +9,16 @@ import { CheckoutStepper } from '@/components/passenger/CheckoutStepper';
 import { formatVehicleName } from '@/lib/vehicleName';
 import { formatLimaTripDateTime } from '@/lib/format';
 import { saveHoldSession } from '@/lib/holdSession';
+import { getTripContext } from '@/lib/tripContextSession';
 
 export function SeatSelectionPage() {
   const { tripId = '' } = useParams();
   const { session } = useAuth();
   const location = useLocation();
   const navigation = location.state as { trip?: TripSearchResult; search?: string } | null;
-  const trip = navigation?.trip;
-  const search = navigation?.search ?? '';
+  const savedContext = getTripContext(tripId);
+  const trip = navigation?.trip ?? savedContext?.trip;
+  const search = navigation?.search ?? savedContext?.search ?? location.search;
   const [seatMap, setSeatMap] = useState<TripSeatMap | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,7 +96,7 @@ export function SeatSelectionPage() {
           <hr className="my-4 border-neutral-200" />
           <div className="space-y-3">{selected.length ? selected.map(number => <div key={number} className="flex items-center justify-between text-sm"><span className="text-neutral-600">Asiento {number}</span><span>{trip ? formatPrice(trip.price, trip.currency) : ''}</span></div>) : <p className="text-sm text-neutral-500">{selectedDescription}</p>}</div>
           <hr className="my-4 border-neutral-200" />
-          <div className="flex items-center justify-between"><b>Total</b><b className="font-display text-2xl font-extrabold">{trip ? formatPrice(selected.length * trip.price, trip.currency) : 'S/ 0.00'}</b></div>
+          <div className="flex items-center justify-between"><b>Total</b><b className="font-display text-2xl font-extrabold">{trip ? formatPrice(selected.length * trip.price, trip.currency) : 'Precio no disponible'}</b></div>
           <p className="mt-4 text-xs text-neutral-600">Al continuar, tus asientos quedan retenidos 10 minutos para que completes el pago.</p>
           <button type="button" onClick={submitHold} disabled={busy || loading || selected.length === 0} className="mt-3 h-12 w-full rounded-button bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Procesando…' : 'Continuar →'}</button>
         </div>

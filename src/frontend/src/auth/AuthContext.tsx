@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
 import type { AuthSession } from '@/api/identity';
 import { clearHoldSession } from '@/lib/holdSession';
+import { clearTripContext } from '@/lib/tripContextSession';
 
 interface AuthContextValue {
   session: AuthSession | null;
@@ -18,20 +19,20 @@ export function AuthProvider({ children, initialSession = null }: PropsWithChild
       if (!stored) return null;
       const parsed = JSON.parse(stored) as AuthSession;
       if (!parsed.expiresAtUtc || Date.parse(parsed.expiresAtUtc) <= Date.now()) {
-        sessionStorage.removeItem('ra.session'); localStorage.removeItem('ra.session'); clearHoldSession(); return null;
+        sessionStorage.removeItem('ra.session'); localStorage.removeItem('ra.session'); clearHoldSession(); clearTripContext(); return null;
       }
       return parsed;
     } catch { return null; }
   });
   const setSession = (value: AuthSession | null, remember = false) => {
     updateSession(value);
-    if (!value) clearHoldSession();
+    if (!value) { clearHoldSession(); clearTripContext(); }
     try {
       sessionStorage.removeItem('ra.session'); localStorage.removeItem('ra.session');
       if (value) (remember ? localStorage : sessionStorage).setItem('ra.session', JSON.stringify(value));
     } catch { /* A browser storage policy must not prevent authentication in memory. */ }
   };
-  const signOut = () => { clearHoldSession(); setSession(null); };
+  const signOut = () => { clearHoldSession(); clearTripContext(); setSession(null); };
   const value = useMemo(() => ({ session, setSession, signOut }), [session]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

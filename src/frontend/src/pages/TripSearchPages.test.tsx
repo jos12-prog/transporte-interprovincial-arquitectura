@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import type { TripSearchResult } from '@/api/trips';
+import { getTripContext } from '@/lib/tripContextSession';
 
 const sampleTrip: TripSearchResult = {
   tripId: 'trip-1',
@@ -74,6 +75,18 @@ describe('passenger trip search screens', () => {
     );
     expect(screen.getAllByText('Ayacucho').length).toBeGreaterThan(0);
     expect(screen.getByText('Lima')).toBeInTheDocument();
+  });
+
+  it('saves the public trip context before opening its seat map', async () => {
+    sessionStorage.clear();
+    mockApiResponse([sampleTrip]);
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
+    const chooseSeats = await screen.findByRole('link', { name: 'Elegir asientos' });
+    fireEvent.click(chooseSeats);
+    expect(getTripContext('trip-1')).toEqual({
+      trip: sampleTrip,
+      search: '?origin=Ayacucho&destination=Lima&date=2026-11-23',
+    });
   });
 
   it('shows an empty state when the API returns no trips', async () => {

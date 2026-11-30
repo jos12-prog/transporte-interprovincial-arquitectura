@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { PassengerDetailsPage } from '@/pages/PassengerCheckoutPages';
+import { saveTripContext } from '@/lib/tripContextSession';
 
 const checkoutState = {
   hold: { reservationId: 'reservation-1', holdToken: 'opaque-hold-token', expiresAtUtc: '2099-12-01T10:10:00Z', seatNumbers: [3] },
@@ -100,6 +101,16 @@ describe('passenger details step', () => {
     expect(screen.getByRole('heading', { name: 'Tu viaje' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Cambiar asientos' }));
     await waitFor(() => expect((global.fetch as jest.Mock).mock.calls[1][1].headers['X-Hold-Token']).toBe('restored-hold-token'));
+  });
+
+  it('restores a held reservation when navigation has the hold but no trip', async () => {
+    saveTripContext(checkoutState.trip, checkoutState.search);
+    (global.fetch as jest.Mock).mockResolvedValueOnce(apiResponse([{ reservationId: 'reservation-1', tripId: 'trip-1', status: 'Held', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: checkoutState.hold.expiresAtUtc, tickets: [{ reservationSeatId: 'reservation-seat-1', seatNumber: 3, floor: 1, ticketCode: null, status: 'Held' }] }]));
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/pasajeros', state: { hold: checkoutState.hold } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pasajeros" element={<PassengerDetailsPage />} /></Routes></AuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Asiento 3 Piso 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tu viaje' })).toBeInTheDocument();
+    expect(screen.getByText('Ayacucho → Huanta')).toBeInTheDocument();
+    expect(screen.queryByText('No encontramos la retención activa')).not.toBeInTheDocument();
   });
 
   it('applies one passenger profile to every selected seat', async () => {
