@@ -200,6 +200,22 @@ jobs:
           path: docs/evidencias/postman-sprint2.json
           if-no-files-found: warn
 
+      # Newman ends by exhausting the per-IP login limit (step 23 expects 429); k6 logs in during setup.
+      - name: Restart API before k6
+        run: docker compose restart api
+
+      - name: Wait for API before k6
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://localhost:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1
+
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
 
