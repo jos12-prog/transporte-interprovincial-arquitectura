@@ -310,7 +310,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('health responde 200', () => pm.response.to.have.status(200));",
-              "pm.test('health reporta todos los componentes', () => { const body = pm.response.json(); pm.expect(body.status).to.eql('healthy'); pm.expect(body.components).to.have.property('postgresql', 'healthy'); pm.expect(body.components).to.have.property('redis', 'healthy'); pm.expect(body.components).to.have.property('rabbitmq', 'healthy'); });"
+              "pm.test('health reporta todos los componentes', () => { const body = pm.response.json(); pm.expect(body.status).to.eql('healthy'); pm.expect(body.components).to.have.property('postgresql', 'healthy'); pm.expect(body.components).to.have.property('redis', 'healthy'); pm.expect(body.components).to.have.property('rabbitmq', 'healthy'); pm.expect(body.components).to.have.property('notification_workers', 'healthy'); });"
             ]
           }
         },

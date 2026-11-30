@@ -13,7 +13,11 @@ public static class DependencyHealthRegistration
         services.AddHealthChecks()
             .AddCheck("postgresql", CreateCheck(configuration, "POSTGRES_HOST", "POSTGRES_PORT", "postgres", 5432), HealthStatus.Unhealthy, timeout: TimeSpan.FromSeconds(3))
             .AddCheck("redis", CreateCheck(configuration, "REDIS_HOST", "REDIS_PORT", "redis", 6379), HealthStatus.Unhealthy, timeout: TimeSpan.FromSeconds(3))
-            .AddCheck("rabbitmq", CreateCheck(configuration, "RABBITMQ_HOST", "RABBITMQ_PORT", "rabbitmq", 5672), HealthStatus.Unhealthy, timeout: TimeSpan.FromSeconds(3));
+            .AddCheck("rabbitmq", CreateCheck(configuration, "RABBITMQ_HOST", "RABBITMQ_PORT", "rabbitmq", 5672), HealthStatus.Unhealthy, timeout: TimeSpan.FromSeconds(3))
+            .AddCheck<NotificationWorkersHealthCheck>("notification_workers");
+        services.AddSingleton<BackgroundWorkerHealthRegistry>();
+        services.AddSingleton<TransportPlatform.Shared.Contracts.Health.IBackgroundWorkerHealthRegistry>(provider =>
+            provider.GetRequiredService<BackgroundWorkerHealthRegistry>());
         return services;
     }
 

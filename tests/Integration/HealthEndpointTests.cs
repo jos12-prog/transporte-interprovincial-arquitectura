@@ -16,7 +16,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
         .WithPassword("test-password")
         .Build();
     private readonly RedisContainer _redis = new RedisBuilder().WithImage("redis:7").Build();
-    private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder().WithImage("rabbitmq:3-management").Build();
+    private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder().WithImage("rabbitmq:3-management").WithUsername("test").WithPassword("test-password").Build();
 
     public async Task InitializeAsync()
     {
@@ -35,8 +35,15 @@ public sealed class HealthEndpointTests : IAsyncLifetime
         using var factory = CreateFactory(redisPort);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/health");
-        var body = await response.Content.ReadAsStringAsync();
+        HttpResponseMessage response = null!;
+        var body = string.Empty;
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            response = await client.GetAsync("/health");
+            body = await response.Content.ReadAsStringAsync();
+            if ((int)response.StatusCode == StatusCodes.Status200OK) break;
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
 
         Assert.True(
             (int)response.StatusCode == StatusCodes.Status200OK,
@@ -44,6 +51,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
         Assert.Contains("\"postgresql\":\"healthy\"", body);
         Assert.Contains("\"redis\":\"healthy\"", body);
         Assert.Contains("\"rabbitmq\":\"healthy\"", body);
+        Assert.Contains("\"notification_workers\":\"healthy\"", body);
         Assert.DoesNotContain("test-password", body);
         Assert.DoesNotContain("Host=", body);
     }
@@ -78,5 +86,7 @@ public sealed class HealthEndpointTests : IAsyncLifetime
         ["REDIS_PORT"] = redisPort.ToString(),
         ["RABBITMQ_HOST"] = _rabbitMq.Hostname,
         ["RABBITMQ_PORT"] = _rabbitMq.GetMappedPublicPort(5672).ToString(),
+        ["RABBITMQ_USER"] = "test",
+        ["RABBITMQ_PASSWORD"] = "test-password",
     };
 }

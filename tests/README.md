@@ -1,11 +1,11 @@
-# Pruebas de pagos
+# Prueba manual de notificaciones por WhatsApp
 
-En Development y CI el proveedor es `Fake`; usa `tkn_test_approve`, `tkn_test_decline` o `tkn_test_error`. No se envía información financiera real.
+La prueba manual usa únicamente el número de prueba de Meta y un destinatario que esté verificado en esa cuenta. No guardes tokens ni teléfonos reales en archivos versionados, capturas o reportes.
 
-## Sandbox Mercado Pago
+1. Completa localmente las variables `WHATSAPP_PROVIDER=WhatsApp`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_API_VERSION`, `WHATSAPP_TEMPLATE_NAME=pasaje_confirmado` y `WHATSAPP_TEMPLATE_LANGUAGE=es` en `.env` (ignorado por Git). Configura los datos de acceso RabbitMQ locales si difieren del Compose.
+2. Levanta la infraestructura con `docker compose up --build -d` y comprueba `/health`; el componente `notification_workers` debe estar `healthy`.
+3. Usa una cuenta pasajero de pruebas cuyo celular esté verificado con el número de prueba de Meta. Compra un viaje futuro y marca el consentimiento de WhatsApp en la pantalla de contacto.
+4. Comprueba en el teléfono verificado que llegó la plantilla aprobada `pasaje_confirmado`. No habilites registros HTTP detallados, porque la solicitud contiene datos de contacto.
+5. Cambia `WHATSAPP_PROVIDER` a `Fake` al terminar, borra el token de `.env` y revoca o rota la credencial temporal en Meta. No incluyas el token en comandos, logs, capturas o respuestas compartidas.
 
-Configura las credenciales únicamente en `.env` local o en el gestor de secretos del entorno: `PAYMENTS_PROVIDER=MercadoPago`, `MERCADOPAGO_PUBLIC_KEY`, `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET`. Para webhook desde un entorno local, configura el túnel HTTPS indicado en el panel de Mercado Pago y apunta sus notificaciones a `/api/v1/payments/mercadopago/webhook`. No copies credenciales ni datos de tarjeta a archivos versionados, Postman, logs o capturas.
-
-La pantalla carga MercadoPago.js v2 solo durante el pago y monta el Card Payment Brick; RutaAndina recibe únicamente el token y metadatos necesarios, nunca PAN, CVV ni vencimiento. Utiliza las tarjetas de prueba vigentes de la documentación oficial de Mercado Pago y vuelve a `PAYMENTS_PROVIDER=Fake` después de la prueba.
-
-En Postman, define `mercadoPagoWebhookSecret` como variable de entorno para firmar los webhooks del proveedor Fake local. La colección no contiene el secreto. Las pruebas automatizadas de integración cubren el proveedor Fake; las credenciales reales se reservan para la verificación manual.
+Para la verificación automatizada sin credenciales reales, usa `WHATSAPP_PROVIDER=Fake`; el adaptador Fake no envía solicitudes externas y enmascara el teléfono en sus logs.

@@ -10,9 +10,12 @@
   <ItemGroup>
     <ProjectReference Include="..\Domain\TransportPlatform.Modules.AuditNotifications.Domain.csproj" />
     <ProjectReference Include="..\Application\TransportPlatform.Modules.AuditNotifications.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\TransportPlatform.Shared.Contracts\TransportPlatform.Shared.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
 </Project>

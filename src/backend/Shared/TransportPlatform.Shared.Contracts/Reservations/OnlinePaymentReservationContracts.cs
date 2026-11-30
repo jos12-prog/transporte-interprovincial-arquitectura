@@ -73,7 +73,19 @@ public sealed record ConfirmOnlineReservationRequest(
 public sealed record ConfirmedOnlineReservation(
     Guid ReservationId,
     IReadOnlyList<Guid> ReservationSeatIds,
-    IReadOnlyList<string> TicketCodes);
+    IReadOnlyList<string> TicketCodes,
+    OnlineSaleNotificationSnapshot? Notification = null);
+
+/// <summary>Minimal consented data required to deliver an online sale notification; excludes documents and email.</summary>
+public sealed record OnlineSaleNotificationSnapshot(
+    bool WhatsappConsent,
+    DateTimeOffset? WhatsappConsentAtUtc,
+    string? PassengerFirstName,
+    string? ContactPhone,
+    string Origin,
+    string Destination,
+    DateTimeOffset DepartureAtUtc,
+    IReadOnlyList<int> SeatNumbers);
 
 public sealed record ReleaseOnlineReservationRequest(
     Guid ReservationId,

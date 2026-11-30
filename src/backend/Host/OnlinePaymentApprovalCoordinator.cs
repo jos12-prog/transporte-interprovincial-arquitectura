@@ -79,7 +79,20 @@ public sealed class OnlinePaymentApprovalCoordinator(
                     companyId = reservation.CompanyId,
                     agencyId = reservation.AgencyId,
                     tripId = reservation.TripId,
-                    ticketCodes = confirmed.TicketCodes
+                    ticketCodes = confirmed.TicketCodes,
+                    notification = confirmed.Notification is { } notification
+                        ? new
+                        {
+                            notification.WhatsappConsent,
+                            notification.WhatsappConsentAtUtc,
+                            notification.PassengerFirstName,
+                            notification.ContactPhone,
+                            notification.Origin,
+                            notification.Destination,
+                            notification.DepartureAtUtc,
+                            notification.SeatNumbers
+                        }
+                        : null
                 });
                 sales.OutboxMessages.Add(new OutboxMessage(Guid.NewGuid(), "OnlineSaleConfirmed", payload,
                     timeProvider.GetUtcNow()));
