@@ -6,6 +6,7 @@ using TransportPlatform.Modules.CompaniesAgencies.Infrastructure.Persistence;
 using TransportPlatform.Modules.Reservations.Infrastructure.Persistence;
 using TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence;
 using TransportPlatform.Modules.TransportScheduling.Infrastructure.Persistence;
+using TransportPlatform.Modules.AuditNotifications.Infrastructure.Persistence;
 using Xunit;
 
 namespace TransportPlatform.Integration.Tests;
@@ -44,22 +45,39 @@ public sealed class ModuleSchemaMigrationTests
                 .UseNpgsql(connectionString, options => options.MigrationsHistoryTable(
                     "__EFMigrationsHistory", "sales_payments"))
                 .Options);
+        await using var auditNotifications = new AuditNotificationsDbContext(
+            new DbContextOptionsBuilder<AuditNotificationsDbContext>()
+                .UseNpgsql(connectionString, options => options.MigrationsHistoryTable(
+                    "__EFMigrationsHistory", "audit_notifications"))
+                .Options);
 
         await companies.Database.MigrateAsync();
         await scheduling.Database.MigrateAsync();
         await reservations.Database.MigrateAsync();
         await salesPayments.Database.MigrateAsync();
+        await auditNotifications.Database.MigrateAsync();
 
         Assert.NotEmpty(await companies.Database.GetAppliedMigrationsAsync());
         Assert.NotEmpty(await scheduling.Database.GetAppliedMigrationsAsync());
         Assert.NotEmpty(await reservations.Database.GetAppliedMigrationsAsync());
         Assert.NotEmpty(await salesPayments.Database.GetAppliedMigrationsAsync());
+        Assert.NotEmpty(await auditNotifications.Database.GetAppliedMigrationsAsync());
         Assert.Equal(1, await CountTableAsync(companies, "companies_agencies", "companies"));
         Assert.Equal(1, await CountTableAsync(scheduling, "transport_scheduling", "trips"));
         Assert.Equal(1, await CountTableAsync(reservations, "reservations", "trip_seats"));
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "sales"));
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "payments"));
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "outbox_messages"));
+        Assert.Equal(1, await CountTableAsync(auditNotifications, "audit_notifications", "notification_deliveries"));
+        Assert.Equal(5, await CountColumnsAsync(salesPayments, "sales_payments", "outbox_messages",
+            "attempt_count", "next_attempt_at_utc", "last_error", "dead_lettered_at_utc", "processed_at_utc"));
+        const string notificationDeliveryUniqueIndex = """
+            SELECT COUNT(*)::int AS "Value" FROM pg_indexes
+            WHERE schemaname = 'audit_notifications'
+              AND indexname = 'UX_notification_deliveries_message_recipient'
+              AND indexdef ILIKE '%UNIQUE%'
+            """;
+        Assert.Equal(1, await auditNotifications.Database.SqlQueryRaw<int>(notificationDeliveryUniqueIndex).SingleAsync());
         Assert.Equal(4, await CountColumnsAsync(reservations, "reservations", "reservations",
             "passenger_user_id", "contact_email", "contact_phone", "whatsapp_consent_at_utc"));
         Assert.Equal(2, await CountColumnsAsync(reservations, "reservations", "reservation_seats",
@@ -99,7 +117,7 @@ public sealed class ModuleSchemaMigrationTests
             JOIN pg_class AS target_table ON target_table.oid = constraint_info.confrelid
             JOIN pg_namespace AS target_schema ON target_schema.oid = target_table.relnamespace
             WHERE constraint_info.contype = 'f'
-              AND source_schema.nspname IN ('companies_agencies', 'transport_scheduling', 'reservations', 'sales_payments')
+              AND source_schema.nspname IN ('companies_agencies', 'transport_scheduling', 'reservations', 'sales_payments', 'audit_notifications')
               AND target_schema.nspname <> source_schema.nspname
             """;
         Assert.Equal(0, await companies.Database.SqlQueryRaw<int>(crossSchemaForeignKeys).SingleAsync());
@@ -115,12 +133,14 @@ public sealed class ModuleSchemaMigrationTests
 
         await reservations.Database.GetService<IMigrator>().MigrateAsync("0");
         await salesPayments.Database.GetService<IMigrator>().MigrateAsync("0");
+        await auditNotifications.Database.GetService<IMigrator>().MigrateAsync("0");
         await scheduling.Database.GetService<IMigrator>().MigrateAsync("0");
         await companies.Database.GetService<IMigrator>().MigrateAsync("0");
         await companies.Database.MigrateAsync();
         await scheduling.Database.MigrateAsync();
         await reservations.Database.MigrateAsync();
         await salesPayments.Database.MigrateAsync();
+        await auditNotifications.Database.MigrateAsync();
     }
 
     private static Task<int> CountTableAsync(DbContext context, string schema, string table)

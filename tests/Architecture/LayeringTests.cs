@@ -14,7 +14,7 @@ public sealed class LayeringTests
         ("Reservations", typeof(TransportPlatform.Modules.Reservations.Domain.Entities.TripSeat).Assembly, typeof(TransportPlatform.Modules.Reservations.Application.Services.ReservationsApi).Assembly),
         ("SalesPayments", typeof(TransportPlatform.Modules.SalesPayments.Domain.Entities.Sale).Assembly, typeof(TransportPlatform.Modules.SalesPayments.Application.Contracts.CreateCounterSaleRequest).Assembly),
         ("QueriesReports", typeof(TransportPlatform.Modules.QueriesReports.Domain.Class1).Assembly, typeof(TransportPlatform.Modules.QueriesReports.Application.UseCases.SearchTripsUseCase).Assembly),
-        ("AuditNotifications", typeof(TransportPlatform.Modules.AuditNotifications.Domain.Class1).Assembly, typeof(TransportPlatform.Modules.AuditNotifications.Application.Class1).Assembly),
+        ("AuditNotifications", typeof(TransportPlatform.Modules.AuditNotifications.Domain.Entities.NotificationDelivery).Assembly, typeof(TransportPlatform.Modules.AuditNotifications.Application.UseCases.ProcessOnlineSaleConfirmedUseCase).Assembly),
     ];
 
     [Fact]
@@ -24,6 +24,8 @@ public sealed class LayeringTests
         {
             AssertNoDependency(domain, "Microsoft.EntityFrameworkCore", name);
             AssertNoDependency(domain, "Microsoft.AspNetCore", name);
+            AssertNoDependency(domain, "RabbitMQ.Client", name);
+            AssertNoDependency(domain, "System.Net.Http", name);
             AssertNoDependency(domain, $"TransportPlatform.Modules.{name}.Infrastructure", name);
             AssertNoDependency(domain, $"TransportPlatform.Modules.{name}.Presentation", name);
             foreach (var (otherName, _, _) in Modules.Where(module => module.Name != name))
@@ -38,6 +40,10 @@ public sealed class LayeringTests
     {
         foreach (var (name, _, application) in Modules)
         {
+            AssertNoDependency(application, "Microsoft.EntityFrameworkCore", name);
+            AssertNoDependency(application, "Microsoft.AspNetCore", name);
+            AssertNoDependency(application, "RabbitMQ.Client", name);
+            AssertNoDependency(application, "System.Net.Http", name);
             AssertNoDependency(application, $"TransportPlatform.Modules.{name}.Infrastructure", name);
             AssertNoDependency(application, $"TransportPlatform.Modules.{name}.Presentation", name);
             foreach (var (otherName, _, _) in Modules.Where(module => module.Name != name))

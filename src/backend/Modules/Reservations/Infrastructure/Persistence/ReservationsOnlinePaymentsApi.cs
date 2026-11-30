@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using TransportPlatform.Modules.Reservations.Application.Contracts;
+using TransportPlatform.Modules.Reservations.Application.Services;
 using TransportPlatform.Modules.Reservations.Domain.Entities;
 using TransportPlatform.Modules.Reservations.Domain.Enums;
 using TransportPlatform.Shared.Contracts.Modules;
@@ -109,7 +110,7 @@ public sealed class ReservationsOnlinePaymentsApi(
             .SingleAsync(item => item.Id == request.ReservationId, cancellationToken);
 
         if (reservation.Status == ReservationStatus.Confirmed)
-            return ToConfirmed(reservation);
+            return await ToConfirmedAsync(reservation, cancellationToken);
         if (reservation.Status is not (ReservationStatus.Held or ReservationStatus.Expired))
             throw new ReservationConflictException("The reservation cannot be confirmed in its current state.");
 
@@ -144,7 +145,7 @@ public sealed class ReservationsOnlinePaymentsApi(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ToConfirmed(reservation);
+        return await ToConfirmedAsync(reservation, cancellationToken);
     }
 
     public Task<bool> ReleaseOwnedReservationAsync(ReleaseOnlineReservationRequest request,
@@ -167,7 +168,22 @@ public sealed class ReservationsOnlinePaymentsApi(
         return $"RA-T{Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture):D6}";
     }
 
-    private static ConfirmedOnlineReservation ToConfirmed(Reservation reservation) =>
-        new(reservation.Id, reservation.Seats.Select(item => item.Id).ToArray(),
-            reservation.Seats.Select(item => item.Ticket?.Code ?? string.Empty).ToArray());
+    private async Task<ConfirmedOnlineReservation> ToConfirmedAsync(Reservation reservation,
+        CancellationToken cancellationToken)
+    {
+        var seats = reservation.Seats.OrderBy(item => item.TripSeatId).ToArray();
+        var tripSeatIds = seats.Select(item => item.TripSeatId).ToArray();
+        var tripSeats = await dbContext.TripSeats.AsNoTracking()
+            .Where(item => tripSeatIds.Contains(item.Id))
+            .OrderBy(item => item.SeatNumber)
+            .ToArrayAsync(cancellationToken);
+        var trip = await schedulingApi.GetOnlineTripPaymentDetailsAsync(reservation.TripId, cancellationToken);
+        var snapshot = trip is null ? null : OnlineSaleNotificationSnapshotFactory.Create(reservation, trip,
+            tripSeats.Select(item => (item.SeatNumber, seats.FirstOrDefault(seat => seat.TripSeatId == item.Id)
+                ?.Passenger?.FirstNames)));
+
+        return new ConfirmedOnlineReservation(reservation.Id,
+            seats.Select(item => item.Id).ToArray(),
+            seats.Select(item => item.Ticket?.Code ?? string.Empty).ToArray(), snapshot);
+    }
 }

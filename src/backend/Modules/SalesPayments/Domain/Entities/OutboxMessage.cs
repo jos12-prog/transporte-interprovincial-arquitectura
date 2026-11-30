@@ -7,6 +7,10 @@ public sealed class OutboxMessage
     public string Payload { get; private set; } = string.Empty;
     public DateTimeOffset OccurredAtUtc { get; private set; }
     public DateTimeOffset? ProcessedAtUtc { get; private set; }
+    public int AttemptCount { get; private set; }
+    public DateTimeOffset? NextAttemptAtUtc { get; private set; }
+    public string? LastError { get; private set; }
+    public DateTimeOffset? DeadLetteredAtUtc { get; private set; }
 
     private OutboxMessage()
     {
@@ -33,5 +37,26 @@ public sealed class OutboxMessage
         }
 
         ProcessedAtUtc = processedAtUtc.ToUniversalTime();
+        NextAttemptAtUtc = null;
+        LastError = null;
+    }
+
+    public void MarkPublishFailure(DateTimeOffset nowUtc, string safeError, int maxAttempts = 8)
+    {
+        if (ProcessedAtUtc is not null || DeadLetteredAtUtc is not null)
+            throw new InvalidOperationException("A completed outbox message cannot be retried.");
+        if (string.IsNullOrWhiteSpace(safeError) || maxAttempts < 1)
+            throw new ArgumentException("Retry state is invalid.");
+        AttemptCount++;
+        LastError = safeError.Trim()[..Math.Min(200, safeError.Trim().Length)];
+        var now = nowUtc.ToUniversalTime();
+        if (AttemptCount >= maxAttempts)
+        {
+            DeadLetteredAtUtc = now;
+            NextAttemptAtUtc = null;
+            return;
+        }
+        var delaySeconds = Math.Min(900, Math.Pow(2, Math.Min(AttemptCount, 10)));
+        NextAttemptAtUtc = now.AddSeconds(delaySeconds);
     }
 }

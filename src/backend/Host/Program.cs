@@ -167,8 +167,8 @@ app.MapControllers();
 app.MapReservationsEndpoints();
 app.MapGet("/health", GetHealth)
     .WithName("GetHealth")
-    .WithSummary("Comprueba la disponibilidad de PostgreSQL, Redis y RabbitMQ.")
-    .WithDescription("Responde 200 si todas las dependencias están saludables o 503 si alguna no lo está; no revela credenciales ni detalles de conexión.")
+    .WithSummary("Comprueba las dependencias y el despachador de notificaciones.")
+    .WithDescription("Responde 200 si PostgreSQL, Redis, RabbitMQ y los workers requeridos están saludables o 503 si alguno no lo está; no revela credenciales ni detalles de conexión.")
     .Produces<object>(StatusCodes.Status200OK, "application/json")
     .Produces<object>(StatusCodes.Status503ServiceUnavailable, "application/json");
 

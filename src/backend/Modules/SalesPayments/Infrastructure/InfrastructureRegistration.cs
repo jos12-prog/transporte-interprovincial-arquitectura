@@ -6,6 +6,7 @@ using TransportPlatform.Modules.SalesPayments.Application.Contracts;
 using TransportPlatform.Modules.SalesPayments.Infrastructure.Pdf;
 using TransportPlatform.Modules.SalesPayments.Application.UseCases;
 using TransportPlatform.Modules.SalesPayments.Infrastructure.MercadoPago;
+using TransportPlatform.Modules.SalesPayments.Infrastructure.Outbox;
 using TransportPlatform.Shared.Contracts.Modules;
 using QuestPDF.Infrastructure;
 
@@ -21,6 +22,9 @@ public static class InfrastructureRegistration
             ?? "Host=postgres;Port=5432;Database=transport;Username=transport;Password=local-development-only";
         services.AddDbContext<SalesPaymentsDbContext>(options => options.UseNpgsql(connectionString, postgres =>
             postgres.MigrationsHistoryTable("__EFMigrationsHistory", "sales_payments")));
+        services.AddSingleton<IOutboxRabbitTransport, RabbitMqOutboxTransport>();
+        services.AddSingleton<IOutboxEventPublisher, RabbitMqOutboxEventPublisher>();
+        services.AddHostedService<OutboxDispatchWorker>();
         services.AddScoped<IOnlinePaymentAttemptRepository, EfOnlinePaymentAttemptRepository>();
         services.AddScoped<IDigitalTicketPdfReadRepository, EfDigitalTicketPdfReadRepository>();
         services.AddScoped<IOnlinePaymentReservationStatusApi, SalesPaymentsOnlinePaymentReservationStatusApi>();

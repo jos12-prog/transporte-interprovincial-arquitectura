@@ -17,6 +17,7 @@ describe('real API readiness endpoint', () => {
       postgresql: 'healthy',
       redis: 'healthy',
       rabbitmq: 'healthy',
+      notification_workers: 'healthy',
     });
     expect(bodyText).not.toMatch(/password|connection string|host=/i);
   });

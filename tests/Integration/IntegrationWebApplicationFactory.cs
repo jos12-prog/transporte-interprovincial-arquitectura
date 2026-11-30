@@ -30,7 +30,8 @@ internal sealed class IntegrationWebApplicationFactory : WebApplicationFactory<P
             ["LOGIN_ATTEMPT_HMAC_KEY"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
             ["IDENTITY_SEED_SUPER_ADMIN_PASSWORD"] = "Integration-superadmin-password",
             ["IDENTITY_SEED_AGENCY_ADMIN_PASSWORD"] = "Integration-agencyadmin-password",
-            ["IDENTITY_SEED_AGENT_PASSWORD"] = "Integration-agent-password"
+            ["IDENTITY_SEED_AGENT_PASSWORD"] = "Integration-agent-password",
+            ["WHATSAPP_PROVIDER"] = "Fake"
         };
         foreach (var (key, value) in overrides) _settings[key] = value;
 
