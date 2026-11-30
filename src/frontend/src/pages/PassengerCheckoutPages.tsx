@@ -11,6 +11,7 @@ import { CheckoutStepper } from '@/components/passenger/CheckoutStepper';
 import { formatVehicleName } from '@/lib/vehicleName';
 import { formatLimaDate, formatTripDuration } from '@/lib/format';
 import { clearHoldSession, getHoldSession } from '@/lib/holdSession';
+import { clearTripContext, getTripContext } from '@/lib/tripContextSession';
 
 interface CheckoutNavigationState {
   hold?: { reservationId: string; holdToken: string; expiresAtUtc: string; seatNumbers: number[] };
@@ -59,7 +60,7 @@ export function PassengerDetailsPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const [restoredState, setRestoredState] = useState<CheckoutNavigationState | null>(null);
-  const [restoring, setRestoring] = useState(!initialState?.hold);
+  const [restoring, setRestoring] = useState(!initialState?.hold || !initialState.trip);
   const state = initialState?.hold && initialState.trip ? initialState : restoredState;
   const hold = state?.hold;
   const trip = state?.trip;
@@ -82,8 +83,16 @@ export function PassengerDetailsPage() {
       if (!active) return;
       const own = rows.find(row => row.reservationId === reservationId && row.status === 'Held') ?? null;
       setReservation(own);
-      if (!initialState?.hold && own) {
-        setRestoredState(checkoutStateFromReservation(own));
+      if ((!initialState?.hold || !initialState.trip) && own) {
+        const restored = checkoutStateFromReservation(own);
+        const tripContext = getTripContext(own.tripId);
+        setRestoredState({
+          ...restored,
+          ...initialState,
+          hold: initialState?.hold ?? restored.hold,
+          trip: initialState?.trip ?? tripContext?.trip ?? restored.trip,
+          search: initialState?.search ?? tripContext?.search,
+        });
         setPassengerNames(Object.fromEntries(own.tickets.map((ticket, index) => [index, ticket.firstNames ?? ''])));
         setPassengerLastNames(Object.fromEntries(own.tickets.map((ticket, index) => [index, ticket.lastNames ?? ''])));
         setPassengerDocumentNumbers(Object.fromEntries(own.tickets.map((ticket, index) => [index, ticket.documentNumber ?? ''])));
@@ -184,8 +193,8 @@ export function PaymentPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const [restoredState, setRestoredState] = useState<CheckoutNavigationState | null>(null);
-  const [restoring, setRestoring] = useState(!initialState?.hold);
-  const state = (initialState?.hold && initialState.passengers ? initialState : restoredState) as PaymentNavigationState | null;
+  const [restoring, setRestoring] = useState(!initialState?.hold || !initialState.trip || !initialState.passengers);
+  const state = (initialState?.hold && initialState.trip && initialState.passengers ? initialState : restoredState) as PaymentNavigationState | null;
   const hold = state?.hold;
   const trip = state?.trip;
   const [now, setNow] = useState(Date.now());
@@ -201,11 +210,21 @@ export function PaymentPage() {
   const holdExpired = Date.parse(hold?.expiresAtUtc ?? '') <= now;
 
   useEffect(() => {
-    if ((initialState?.hold && initialState.passengers) || !session) { setRestoring(false); return; }
+    if ((initialState?.hold && initialState.trip && initialState.passengers) || !session) { setRestoring(false); return; }
     let active = true;
     getMyReservations(session.accessToken).then(rows => {
       const own = rows.find(row => row.reservationId === reservationId && row.status === 'Held');
-      if (active && own) setRestoredState({ ...checkoutStateFromReservation(own), search: initialState?.search });
+      if (active && own) {
+        const restored = checkoutStateFromReservation(own);
+        const tripContext = getTripContext(own.tripId);
+        setRestoredState({
+          ...restored,
+          ...initialState,
+          hold: initialState?.hold ?? restored.hold,
+          trip: initialState?.trip ?? tripContext?.trip ?? restored.trip,
+          search: initialState?.search ?? tripContext?.search,
+        });
+      }
     }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'No se pudo recuperar el pago.'); })
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
@@ -343,8 +362,11 @@ export function PassengerPurchaseCompletePage() {
   }, [reservationId, session]);
 
   useEffect(() => {
-    if (reservation?.status === 'Confirmed') clearHoldSession(reservationId);
-  }, [reservation?.status, reservationId]);
+    if (reservation?.status === 'Confirmed') {
+      clearHoldSession(reservationId);
+      clearTripContext(trip?.tripId ?? reservation.tripId);
+    }
+  }, [reservation?.status, reservationId, reservation?.tripId, trip?.tripId]);
 
   const ticketCodes = (reservation?.tickets ?? []).flatMap(ticket => ticket.ticketCode ? [ticket.ticketCode] : []);
   useEffect(() => {

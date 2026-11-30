@@ -3,6 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SeatSelectionPage } from '@/pages/SeatSelectionPage';
 import type { TripSeatMap } from '@/api/reservations';
 import { AuthProvider } from '@/auth/AuthContext';
+import { saveTripContext } from '@/lib/tripContextSession';
+
+const trip = { tripId: 'trip-1', companyId: 'c1', companyName: 'Andes Express', agencyId: 'a1', agencyName: 'Terminal Huamanga', agencyCity: 'Ayacucho', origin: 'Ayacucho', destination: 'Lima', departureAtUtc: '2026-11-30T10:00:00Z', arrivalAtUtc: '2026-11-30T19:00:00Z', vehicleModelName: 'Avanza', vehicleDisplayName: 'Toyota Avanza', price: 80, currency: 'PEN', availableSeats: 3 };
 
 const seatMap: TripSeatMap = {
   tripId: 'trip-1',
@@ -20,7 +23,7 @@ function response(body: unknown, ok = true, status = 200) {
 
 function renderSeatPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[{ pathname: '/pasajero/viajes/trip-1/asientos', search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', state: { search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', trip: { tripId: 'trip-1', companyId: 'c1', companyName: 'Andes Express', agencyId: 'a1', agencyName: 'Terminal Huamanga', agencyCity: 'Ayacucho', origin: 'Ayacucho', destination: 'Lima', departureAtUtc: '2026-11-30T10:00:00Z', arrivalAtUtc: '2026-11-30T19:00:00Z', vehicleModelName: 'Avanza', vehicleDisplayName: 'Toyota Avanza', price: 80, currency: 'PEN', availableSeats: 3 } } }]}>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[{ pathname: '/pasajero/viajes/trip-1/asientos', search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', state: { search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', trip } }]}>
       <AuthProvider initialSession={{ accessToken: 'test-passenger-token', expiresAtUtc: '2026-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}>
       <Routes>
         <Route path="/pasajero/viajes/:tripId/asientos" element={<SeatSelectionPage />} />
@@ -59,6 +62,25 @@ describe('seat selection page', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Piso 2/ }));
     expect(screen.getByRole('button', { name: 'Asiento 4, Ocupado' })).toBeDisabled();
     expect(screen.getByRole('region', { name: 'Piso 2' })).toBeInTheDocument();
+  });
+
+  it('restores the trip summary and calculated total from saved context without route state', async () => {
+    saveTripContext(trip, '?origin=Ayacucho&destination=Lima&date=2026-11-30');
+    (global.fetch as jest.Mock).mockResolvedValue(response(seatMap));
+    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/pasajero/viajes/trip-1/asientos']}><AuthProvider initialSession={{ accessToken: 'test-passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/viajes/:tripId/asientos" element={<SeatSelectionPage />} /></Routes></AuthProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
+    expect(screen.getByText(/Ayacucho → Lima/)).toBeInTheDocument();
+    expect(screen.getAllByText(/80\.00/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the map and results link available without state or saved trip context', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue(response(seatMap));
+    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/pasajero/viajes/trip-1/asientos']}><AuthProvider initialSession={{ accessToken: 'test-passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/viajes/:tripId/asientos" element={<SeatSelectionPage />} /></Routes></AuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: 'Asiento 1, Libre' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Volver a los horarios' })[0]).toHaveAttribute('href', '/pasajero/resultados');
+    fireEvent.click(screen.getByRole('button', { name: 'Asiento 1, Libre' }));
+    expect(screen.getAllByText('Precio no disponible').length).toBeGreaterThan(0);
+    expect(screen.queryByText('S/ 0.00')).not.toBeInTheDocument();
   });
 
   it('selects multiple seats and creates a hold with trip seat IDs', async () => {

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, BusFront, Clock3, SearchX } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatDuration, formatLimaDate, formatLimaTime, formatPrice, searchTrips, TripSearchCriteria, TripSearchResult } from '@/api/trips';
+import { saveTripContext } from '@/lib/tripContextSession';
 
 function readCriteria(params: URLSearchParams): TripSearchCriteria {
   return {
@@ -61,7 +62,7 @@ function TripCard({ trip, search }: { trip: TripSearchResult; search: string }) 
           <p className="font-display text-2xl font-extrabold tabular-nums text-neutral-900">{formatPrice(trip.price, trip.currency)}</p>
           <p className="text-xs text-neutral-600">por pasajero</p>
         </div>
-        <Link to={`/pasajero/viajes/${encodeURIComponent(trip.tripId)}/asientos`} state={{ trip, search }} className="inline-flex h-10 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
+        <Link to={`/pasajero/viajes/${encodeURIComponent(trip.tripId)}/asientos`} state={{ trip, search }} onClick={() => saveTripContext(trip, search)} className="inline-flex h-10 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
           Elegir asientos
         </Link>
       </div>

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { PassengerPurchaseCompletePage, PaymentPage } from '@/pages/PassengerCheckoutPages';
 import { mountMercadoPagoCardPayment } from '@/lib/mercadoPagoBrick';
+import { getTripContext, saveTripContext } from '@/lib/tripContextSession';
 
 jest.mock('@/lib/mercadoPagoBrick', () => ({ mountMercadoPagoCardPayment: jest.fn() }));
 
@@ -119,7 +120,22 @@ describe('online payment screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Pagar S/ 10.00' })).toBeEnabled());
   });
 
+  it('restores the saved trip context and price when payment reloads without navigation state', async () => {
+    sessionStorage.setItem('ra.hold.reservation-1', 'restored-hold-token');
+    saveTripContext(state.trip, state.search);
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockResolvedValueOnce(response([{ reservationId: 'reservation-1', tripId: 'trip-1', status: 'Held', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: '2099-12-01T10:10:00Z', tickets: [{ reservationSeatId: 'seat-res-1', seatNumber: 3, floor: 1, ticketCode: null, status: 'Held', firstNames: 'Ana', lastNames: 'Quispe' }] }]))
+      .mockResolvedValueOnce(response({ publicKey: '', currency: 'PEN', amountUnit: 'decimal', provider: 'Fake' }));
+    render(<MemoryRouter initialEntries={['/pasajero/reservas/reservation-1/pago']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'p1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pago" element={<PaymentPage />} /></Routes></AuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Pago' })).toBeInTheDocument();
+    expect(screen.getByText('AYC')).toBeInTheDocument();
+    expect(screen.getByText('HUA')).toBeInTheDocument();
+    expect(screen.getByText('Paga S/ 10.00 con tarjeta de crédito o débito.')).toBeInTheDocument();
+  });
+
   it('shows the issued ticket and only the PDF and trips actions after confirmation', async () => {
+    saveTripContext(state.trip, state.search);
+    saveTripContext({ ...state.trip, tripId: 'trip-2' }, state.search);
     const fetchMock = global.fetch as jest.Mock;
     fetchMock.mockResolvedValueOnce(response([{ reservationId: 'reservation-1', tripId: 'trip-1', status: 'Confirmed', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: null, tickets: [{ reservationSeatId: 'seat-res-1', seatNumber: 3, floor: 1, ticketCode: 'RA-T000123', status: 'Confirmed' }] }])).mockResolvedValueOnce(response(null));
     render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/emitido', state }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'p1', role: 'passenger', fullName: 'Ana Quispe' } }}><Routes><Route path="/pasajero/reservas/:reservationId/emitido" element={<PassengerPurchaseCompletePage />} /><Route path="/pasajero/pasajes" element={<h1>Mis viajes</h1>} /></Routes></AuthProvider></MemoryRouter>);
@@ -129,5 +145,7 @@ describe('online payment screen', () => {
     expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a mis viajes' })).toBeInTheDocument();
     expect(screen.queryByText(/WhatsApp|calendario|Nueva venta/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(getTripContext('trip-1')).toBeNull());
+    expect(getTripContext('trip-2')).not.toBeNull();
   });
 });
