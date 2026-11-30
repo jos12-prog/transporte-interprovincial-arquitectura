@@ -14,6 +14,77 @@ La arquitectura aborda escenarios críticos de alta demanda (Semana Santa, Fiest
 
 ---
 
+## Guía operativa
+
+### Acceso público (Sprint 3)
+
+- **Aplicación:** https://rutaandina.westus2.cloudapp.azure.com (Azure VM + Docker Compose + HTTPS con Caddy y Let's Encrypt).
+- **Pasajero:** crear una cuenta con "Regístrate gratis".
+- **Personal de prueba:** `superadmin@rutaandina.test`, `admin.agencia@andesexpress.test` y `agente@andesexpress.test`. Las contraseñas están solo en el `.env` del servidor y no se publican.
+- **Pagos:** Mercado Pago en modo prueba. Tarjeta Visa `4009 1753 3280 6176`, CVV `123`, vencimiento `11/30`, titular `APRO` (aprobado) u `OTHE` (rechazado).
+
+### Arranque local
+
+Requisitos: Docker Desktop, .NET 8 SDK y Node.js 22 (los dos últimos solo para pruebas fuera de Docker).
+
+```powershell
+Copy-Item .env.example .env          # completar contraseñas y llaves de prueba
+./scripts/generate-dev-jwt-keys.ps1  # par RSA para JWT en .secrets/jwt
+docker compose up --build -d
+```
+
+| Servicio | Ruta local |
+|---|---|
+| Web (React + Nginx) | http://localhost:3000 |
+| API .NET 8 | http://localhost:8080 |
+| Swagger / OpenAPI | http://localhost:8080/swagger |
+| Estado de dependencias | http://localhost:8080/health (PostgreSQL, Redis, RabbitMQ y workers de notificación) |
+| Consola RabbitMQ | http://localhost:15672 |
+
+### Variables requeridas
+
+Todas están declaradas, sin valores secretos, en [`.env.example`](.env.example). El `.env` real nunca se sube al repositorio.
+
+| Grupo | Variables |
+|---|---|
+| Base de datos y caché | `POSTGRES_*`, `REDIS_HOST`, `REDIS_PORT` |
+| Mensajería | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` |
+| Autenticación | `JWT_*`, `LOGIN_ATTEMPT_HMAC_KEY`, `IDENTITY_SEED_*_PASSWORD` |
+| Pagos | `PAYMENTS_PROVIDER` (`Fake` o `MercadoPago`), `MERCADOPAGO_PUBLIC_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` |
+| Notificaciones | `WHATSAPP_PROVIDER` (`Fake` o `WhatsApp`), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_TEMPLATE_NAME` |
+
+En desarrollo y CI se usan los proveedores `Fake`. En `Production`, la API no arranca si pagos o WhatsApp siguen en `Fake`.
+
+### Pruebas y verificación
+
+| Tipo | Comando |
+|---|---|
+| Unitarias y arquitectura | `dotnet test tests/Unit/TransportPlatform.Unit.Tests.csproj` y `dotnet test tests/Architecture/TransportPlatform.Architecture.Tests.csproj` |
+| Integración (Testcontainers) | `dotnet test tests/Integration/TransportPlatform.Integration.Tests.csproj -m:1 -nodeReuse:false` |
+| Frontend (Jest + cobertura) | `npm --prefix src/frontend test -- --coverage` |
+| API (Jest, con Compose encendido) | `npm --prefix tests/api test -- --runInBand` |
+| Postman / Newman | ver [`tests/postman/README.md`](tests/postman/README.md) |
+| Carga y concurrencia (k6) | ver [`tests/performance/README.md`](tests/performance/README.md) |
+
+GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) ejecuta todas las suites en cada push. Resultados y capturas: [`docs/evidencias/README.md`](docs/evidencias/README.md).
+
+### Despliegue y recuperación
+
+Procedimiento completo (VM, Docker, `.env`, HTTPS y verificación): [`docs/02-arquitectura-software/despliegue-produccion.md`](docs/02-arquitectura-software/despliegue-produccion.md).
+
+- **Actualizar** tras un merge a `main`: en la VM, `git pull` y luego `docker compose up -d --build`. Los datos de PostgreSQL se conservan en su volumen.
+- **Cambiar solo variables del `.env`:** `docker compose up -d api`.
+- **Recuperación:** los contenedores tienen la política `unless-stopped` y vuelven a encenderse si la VM se reinicia. Para revisarlos: `docker compose ps` y `docker compose logs api --since 10m`.
+
+### Limitaciones conocidas
+
+- Mercado Pago funciona en modo prueba, solo con tarjetas de prueba.
+- WhatsApp usa el número de prueba de Meta: solo envía a números verificados y requiere la plantilla `pasaje_confirmado` aprobada.
+- La dirección es un subdominio de Azure; el dominio propio y la CDN (Cloudflare) quedan pendientes.
+- Todo corre en una sola VM (sin alta disponibilidad); el escalado horizontal está documentado, pero no desplegado.
+
+---
+
 ## 2. Estructura y Navegación de la Documentación
 
 A continuación se detalla la organización de los artefactos técnicos y su correspondencia dentro del repositorio:

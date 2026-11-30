@@ -1,4 +1,4 @@
-# Evidencias de entrega — Sprint 2
+# Evidencias de entrega — Sprints 2 y 3
 
 Índice que relaciona las 8 actividades y los 5 entregables del Sprint 2 con los documentos, pruebas y resultados del repositorio. Las cifras de la columna "Resultado" se midieron el **2026-11-26**, salvo donde se indica otra fecha. El resumen de atributos de calidad (objetivo frente a lo obtenido) está en [**atributos-calidad.md**](atributos-calidad.md).
 
@@ -153,7 +153,7 @@ Integration, Jest API, Newman y descarga del PDF se ejecutaron contra el entorno
 | Criterio | Evidencia |
 |---|---|
 | [1. Problema y requerimientos](../criterios-evaluacion.md#1-problema-y-requerimientos) | Venta presencial, cobro y emisión de pasajes, con límites de agencia/agente. |
-| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Proposal, design, tasks y delta spec](../../openspec/changes/add-counter-sales/). |
+| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Proposal, design, tasks y delta spec](../../openspec/changes/archive/2026-11-28-add-counter-sales/). |
 | [5. Pruebas unitarias e integración](../criterios-evaluacion.md#5-pruebas-unitarias-e-integracion) | Unit **121/121**, Architecture **2/2**, Integration **20/20**; PDF descargado desde el contenedor. |
 | [6. Pruebas End to End](../criterios-evaluacion.md#6-pruebas-end-to-end) | Jest frontend **80/80**; Jest API **14/14**; Newman **104/104 aserciones** sin fallos. |
 | [7. Interfaz y UX](../criterios-evaluacion.md#7-interfaz-y-ux) | Capturas 19–24: PDF, panel de ventanilla, venta, cobro, emisión y operaciones. |
@@ -174,7 +174,7 @@ Pago online con tarjeta mediante Mercado Pago (Checkout API vía Orders API y Ca
 
 ### Artefactos y comandos
 
-- [Change OpenSpec: proposal, design, tasks y delta specs](../../openspec/changes/add-online-payment/).
+- [Change OpenSpec: proposal, design, tasks y delta specs](../../openspec/changes/archive/2026-11-29-add-online-payment/).
 - [Integration de pagos, migraciones, hold y webhook](../../tests/Integration/OnlinePaymentWorkflowApiTests.cs), [aprobación coordinada](../../tests/Integration/OnlinePaymentApprovalCoordinatorTests.cs), [reconciliación del webhook de Mercado Pago](../../tests/Integration/MercadoPagoWebhookReconciliationTests.cs) y [autorización del mapa y holds](../../tests/Integration/ReservationHoldApiTests.cs).
 - [Jest API de pagos digitales](../../tests/api/src/online-payment.test.ts), [colección Postman](../../tests/postman/RutaAndina-Sprint2.postman_collection.json) y [guía de Postman/Newman](../../tests/postman/README.md).
 - [Prueba k6 de concurrencia con login passenger](../../tests/performance/seat-hold-concurrency.js) y [guía k6](../../tests/performance/README.md).
@@ -202,7 +202,52 @@ Capturas por tomar: pantalla 07 con el Card Payment Brick, compra completa con p
 | Criterio | Evidencia |
 |---|---|
 | [1. Problema y requerimientos](../criterios-evaluacion.md#1-problema-y-requerimientos) | Compra digital con cuenta passenger, confirmación y pasajes por asiento. |
-| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Artefactos y delta specs del change](../../openspec/changes/add-online-payment/). |
+| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Artefactos y delta specs del change](../../openspec/changes/archive/2026-11-29-add-online-payment/). |
 | [5. Pruebas unitarias e integración](../criterios-evaluacion.md#5-pruebas-unitarias-e-integracion) | Unit **171/171**, Architecture **2/2**, Integration **33/33**. |
 | [6. Pruebas End to End](../criterios-evaluacion.md#6-pruebas-end-to-end) | Jest API **17/17**, Newman **126/126**, k6 EQ-02 1 éxito y 49 conflictos. |
 | [7. Interfaz y UX](../criterios-evaluacion.md#7-interfaz-y-ux) | Pantallas 05–09; capturas pendientes. |
+
+## add-whatsapp-notifications
+
+Notificación WhatsApp al confirmarse una compra online: MI04 genera un resumen mínimo (solo con consentimiento), MI05 escribe `OnlineSaleConfirmed` en el Outbox, un worker lo publica en RabbitMQ (`transport.events`) y MI07 lo consume y envía la plantilla `pasaje_confirmado` por WhatsApp Cloud API. Tiene reintentos con cola de espera y dead-letter queue, una sola entrega por mensaje (índice único `(message_id, recipient_key)`) y el celular enmascarado en los logs.
+
+### Estado de verificación (30/11/2026 02:37 Lima; Docker local con `WHATSAPP_PROVIDER=Fake`)
+
+- Unit: **193/193**; Architecture: **2/2**.
+- Integration con Testcontainers (PostgreSQL y RabbitMQ): **36/36**. Cubre compra → Outbox → cola → entrega Fake una sola vez, falta de consentimiento → `Skipped`, duplicado sin segundo envío, dos workers sin doble entrega y RabbitMQ caído → reintento.
+- `GET /health` con `notification_workers: healthy` (heartbeat del despachador y del consumidor).
+- Jest API: **17/17** con `--runInBand`. Newman: **87 solicitudes y 126/126 aserciones**.
+- CI de la rama y de `main` en verde tras el merge.
+- WhatsApp real: plantilla `pasaje_confirmado` (Utilidad, `es`, 6 variables) enviada a revisión de Meta. Número de prueba verificado con `hello_world` recibido. Captura del mensaje real pendiente hasta la aprobación.
+
+### Artefactos
+
+- [Change OpenSpec archivado](../../openspec/changes/archive/2026-11-30-add-whatsapp-notifications/) y spec [`whatsapp-notifications`](../../openspec/specs/whatsapp-notifications/).
+- [Integration del pipeline Outbox → RabbitMQ → WhatsApp](../../tests/Integration/WhatsAppOutboxPipelineTests.cs) y [health](../../tests/Integration/HealthEndpointTests.cs).
+- [Prueba manual con WhatsApp real](../../tests/README.md).
+
+### Criterios de la rúbrica relacionados
+
+| Criterio | Evidencia |
+|---|---|
+| [3. Arquitectura](../criterios-evaluacion.md) | Comunicación asíncrona entre módulos con Outbox y RabbitMQ (MI05 → MI07). |
+| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | Proposal, design, 30 tareas y delta spec del change archivado. |
+| [5. Pruebas unitarias e integración](../criterios-evaluacion.md#5-pruebas-unitarias-e-integracion) | Unit **193/193**, Integration **36/36**. |
+
+## Despliegue en producción (Sprint 3)
+
+- URL pública: **https://rutaandina.westus2.cloudapp.azure.com** (HTTPS con Let's Encrypt mediante Caddy).
+- Proveedor: Microsoft Azure (Azure for Students), una VM Ubuntu 24.04 con el mismo `docker-compose.yml` de desarrollo y CI: `frontend`, `api`, `postgres`, `redis` y `rabbitmq`, más Caddy como proxy inverso.
+- Documentación técnica (proveedor, componentes, diagrama, configuración sin secretos y procedimiento): [despliegue-produccion.md](../02-arquitectura-software/despliegue-produccion.md).
+- Webhook de Mercado Pago configurado en modo prueba hacia `https://rutaandina.westus2.cloudapp.azure.com/api/v1/payments/mercadopago/webhook` (evento Order, firma HMAC verificada).
+- Puertos de PostgreSQL, Redis, RabbitMQ, API y frontend enlazados solo a `127.0.0.1` en la VM; Azure solo expone 22, 80 y 443.
+
+### Capturas (30/11/2026)
+
+| # | Evidencia | Captura |
+|---|---|---|
+| 01 | Los 5 servicios healthy en la VM (`docker compose ps`) | [sprint3-01-docker-compose-ps.png](capturas/sprint3-01-docker-compose-ps.png) |
+| 02 | URL pública con conexión segura (HTTPS) y su certificado | [sprint3-02-https.png](capturas/sprint3-02-https.png), [sprint3-02b-https-certificado.png](capturas/sprint3-02b-https-certificado.png) |
+| 03 | Compra online aprobada con Mercado Pago (tarjeta de prueba APRO, S/ 80.00, 2 asientos) y pasajes con QR | [sprint3-03-compra-aprobada.png](capturas/sprint3-03-compra-aprobada.png), [sprint3-03b-pasajes-pdf.png](capturas/sprint3-03b-pasajes-pdf.png) |
+| 04 | Mis viajes con la compra confirmada | [sprint3-04-mis-viajes.png](capturas/sprint3-04-mis-viajes.png) |
+| 05 | Mensaje de WhatsApp `pasaje_confirmado` | Pendiente: la plantilla sigue en revisión de Meta. |
