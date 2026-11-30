@@ -18,7 +18,7 @@ El backend se organiza en siete módulos funcionales (habiéndose retirado Encom
 | MI02 | Empresas y Agencias | Registro y administración de empresas y agencias. |
 | MI03 | Transporte y Programación | Rutas, vehículos, horarios, tarifas y servicios. |
 | MI04 | Reservas y Pasajes | Disponibilidad, retenciones temporales (HELD), reservas y emisión de pasajes. |
-| MI05 | Ventas y Pagos | Registro de ventas presenciales, pagos electrónicos (Culqi) y confirmaciones verificadas. |
+| MI05 | Ventas y Pagos | Registro de ventas presenciales, pagos electrónicos (Mercado Pago) y confirmaciones verificadas. |
 | MI06 | Consultas y Reportes | Búsqueda pública de servicios, analítica e información operativa. |
 | MI07 | Auditoría y Notificaciones | Trazabilidad inmutable y comunicación asíncrona de eventos vía WhatsApp. |
 

@@ -160,7 +160,7 @@ export function SeatLayoutView({ seats, modelName, mode = 'preview', selectedNum
       const hasTwoFloors = (floorCount ?? seatFloors.length) > 1;
       return <section key={currentFloor} aria-label={hasTwoFloors ? `Piso ${currentFloor}` : ariaLabel} className={`mx-auto w-fit rounded-2xl border-2 border-neutral-200 bg-neutral-50 ${compact ? 'p-2' : 'p-4 sm:p-5'}`}>
         {hasTwoFloors ? <h3 className="mb-2 text-center text-xs font-semibold text-neutral-600">Piso {currentFloor}</h3> : null}
-        {mode === 'select' && currentFloor === floors[0] ? <div className="mb-3 text-center text-[10px] font-bold tracking-[0.15em] text-neutral-500">FRENTE DEL VEHÍCULO</div> : null}
+        {mode === 'select' && currentFloor === floors[0] ? <><div className="mb-2 text-center text-[10px] font-bold tracking-[0.15em] text-neutral-500">▲ FRENTE</div><div aria-hidden="true" className="mb-2 h-1.5 w-16 rounded-full bg-neutral-300" /></> : null}
         <div className="flex flex-col items-center gap-1" data-row-count={rowCount} data-column-count={columnCount}>
           {Array.from({ length: rowCount }, (_, rowIndex) => {
             const row = rowIndex + 1;

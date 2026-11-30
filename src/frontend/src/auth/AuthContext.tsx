@@ -1,17 +1,38 @@
 import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
 import type { AuthSession } from '@/api/identity';
+import { clearHoldSession } from '@/lib/holdSession';
 
 interface AuthContextValue {
   session: AuthSession | null;
-  setSession: (session: AuthSession | null) => void;
+  setSession: (session: AuthSession | null, remember?: boolean) => void;
   signOut: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children, initialSession = null }: PropsWithChildren<{ initialSession?: AuthSession | null }>) {
-  const [session, setSession] = useState<AuthSession | null>(initialSession);
-  const value = useMemo(() => ({ session, setSession, signOut: () => setSession(null) }), [session]);
+  const [session, updateSession] = useState<AuthSession | null>(() => {
+    if (initialSession) return initialSession;
+    try {
+      const stored = sessionStorage.getItem('ra.session') ?? localStorage.getItem('ra.session');
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as AuthSession;
+      if (!parsed.expiresAtUtc || Date.parse(parsed.expiresAtUtc) <= Date.now()) {
+        sessionStorage.removeItem('ra.session'); localStorage.removeItem('ra.session'); clearHoldSession(); return null;
+      }
+      return parsed;
+    } catch { return null; }
+  });
+  const setSession = (value: AuthSession | null, remember = false) => {
+    updateSession(value);
+    if (!value) clearHoldSession();
+    try {
+      sessionStorage.removeItem('ra.session'); localStorage.removeItem('ra.session');
+      if (value) (remember ? localStorage : sessionStorage).setItem('ra.session', JSON.stringify(value));
+    } catch { /* A browser storage policy must not prevent authentication in memory. */ }
+  };
+  const signOut = () => { clearHoldSession(); setSession(null); };
+  const value = useMemo(() => ({ session, setSession, signOut }), [session]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

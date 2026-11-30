@@ -45,6 +45,15 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+    options.AddPolicy("mercadopago-webhook", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -71,6 +80,8 @@ builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.U
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.GetCounterDeparturesUseCase>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.GetCounterSalesUseCase>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTransactionCoordinator, CounterSaleTransactionCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.IOnlinePaymentTransactionCoordinator, OnlinePaymentTransactionCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.IOnlinePaymentApprovalCoordinator, OnlinePaymentApprovalCoordinator>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTripReader, EfCounterSaleTripReader>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSalesReadRepository, EfCounterSalesReadRepository>();
 builder.Services.AddQueriesReportsInfrastructure(builder.Configuration);

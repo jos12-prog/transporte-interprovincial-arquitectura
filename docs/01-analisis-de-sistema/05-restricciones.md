@@ -17,7 +17,7 @@ Estas restricciones deben ser consideradas en las decisiones arquitectónicas, d
 | **RC07** | Disponibilidad compartida | Las reservas realizadas por pasajeros mediante la plataforma y las ventas realizadas presencialmente por un Agente/Vendedor deben utilizar la misma fuente transaccional de disponibilidad. |
 | **RC08** | Reserva temporal | Solo una reserva del canal digital permanecerá en estado **HELD durante 10 minutos** mientras el pasajero completa el pago. Si no se confirma, expirará y los asientos se liberarán. Las ventas de agente se confirman directamente tras registrar el pago presencial. |
 | **RC09** | Prevención de sobreventa | El sistema debe impedir que dos operaciones confirmen simultáneamente el mismo asiento numerado de un viaje. La base de datos será la fuente de verdad para la disponibilidad. |
-| **RC10** | Pasarela de pago externa | Los pagos electrónicos se realizarán mediante **Culqi**, utilizando el patrón **Adapter** para mantener desacoplada la lógica de negocio respecto del proveedor externo. |
+| **RC10** | Pasarela de pago externa | Los pagos electrónicos se realizarán mediante **Mercado Pago**, utilizando el patrón **Adapter** para mantener desacoplada la lógica de negocio respecto del proveedor externo. |
 | **RC11** | Notificaciones externas | Las notificaciones al pasajero se realizarán mediante **WhatsApp Business Cloud API**. El fallo temporal del servicio de notificaciones no deberá comprometer una reserva o pago ya confirmado. |
 | **RC12** | Caché | La solución deberá incorporar **Redis** para almacenar información de consulta frecuente y reducir la carga sobre la base de datos. La información transaccional crítica no dependerá exclusivamente de la caché. |
 | **RC13** | Procesamiento asíncrono | La solución deberá incorporar **RabbitMQ** como cola durable para procesar eventos y tareas que no necesitan ejecutarse dentro de la transacción principal, como notificaciones y otros procesos secundarios. |
@@ -125,11 +125,11 @@ Se utilizarán adaptadores:
                          │
              ┌───────────┴───────────┐
              ▼                       ▼
-           Culqi             WhatsApp Business
+       Mercado Pago          WhatsApp Business
         Pago + webhook       Notificaciones asíncronas
 ```
 
-El backend crea el cargo de Culqi a partir del token generado por Culqi Checkout. La respuesta del servidor y los webhooks firmados HMAC se reconcilian idempotentemente por `charge_id`; el primer resultado válido es autoritativo. Los eventos de notificación se guardan con Transactional Outbox y se despachan mediante RabbitMQ. Esto permitirá mantener la lógica de negocio independiente de los proveedores externos.
+El backend crea la order de Mercado Pago a partir del token generado por el Card Payment Brick. El webhook se valida con firma HMAC-SHA256 (`x-signature`); con firma válida, el backend consulta la order con `GET /v1/orders/{id}` y aplica el resultado idempotentemente por los identificadores del proveedor. La consulta tiene timeout de 15 s, el endpoint limita cada IP a 30 solicitudes por minuto y los cuerpos a 32 KiB. Los eventos de notificación se guardan con Transactional Outbox y se despachan mediante RabbitMQ. Esto permitirá mantener la lógica de negocio independiente de los proveedores externos.
 
 ## 5. Restricciones de alcance
 
@@ -148,7 +148,7 @@ La primera versión contempla principalmente:
 - Reservas de uno o varios asientos, asociando DNI y nombre de pasajero a cada asiento.
 - Reserva temporal.
 - Confirmación de compra.
-- Pagos mediante Culqi.
+- Pagos con tarjeta mediante Mercado Pago.
 - Emisión de pasajes.
 - Actualización de disponibilidad.
 - Notificaciones mediante WhatsApp.
@@ -176,7 +176,7 @@ Las restricciones que tendrán mayor influencia sobre las decisiones arquitectó
 | **RC07 - Disponibilidad compartida** | Obliga a utilizar una única fuente transaccional para reservas presenciales y digitales. |
 | **RC08 - Reserva temporal digital** | Requiere control de estados, expiración y liberación automática; la venta presencial se confirma al registrar el pago. |
 | **RC09 - Prevención de sobreventa** | Requiere control de concurrencia y transacciones. |
-| **RC10 - Culqi mediante Adapter** | Determina el desacoplamiento de la integración de pagos. |
+| **RC10 - Mercado Pago mediante Adapter** | Determina el desacoplamiento de la integración de pagos. |
 | **RC11 - WhatsApp** | Requiere integración externa y procesamiento tolerante a fallos. |
 | **RC12 - Redis** | Introduce una capa de caché para mejorar rendimiento. |
 | **RC13 - RabbitMQ** | Introduce procesamiento asíncrono mediante eventos. |

@@ -37,7 +37,7 @@ flowchart TD
         T_RATE["7. Rate Limiting<br/>Límite por IP y usuario"]
         T_LOCK["8. Bloqueo pesimista e índice único parcial<br/>SELECT FOR UPDATE + Unique Index"]
         T_MOD["9. Aislamiento modular por contratos<br/>Interfaces públicas entre módulos"]
-        T_ADAP["10. Patrón Adapter<br/>Adaptadores para Culqi y WhatsApp"]
+        T_ADAP["10. Patrón Adapter<br/>Adaptadores para Mercado Pago y WhatsApp"]
         T_AUDIT["11. Auditoría y logs estructurados<br/>Registro de operaciones críticas"]
     end
 
@@ -150,11 +150,11 @@ Si WhatsApp presenta una falla temporal, la operación principal queda correctam
 
 ### Táctica 5: Retry y Circuit Breaker — Para Resiliencia y Disponibilidad (AC03, AC08)
 
-**Objetivo:** Evitar que una caída transitoria de Culqi o WhatsApp Business Cloud API bloquee o degrade el backend principal.
+**Objetivo:** Evitar que una caída transitoria de Mercado Pago o WhatsApp Business Cloud API bloquee o degrade el backend principal.
 
 **Aplicación:** Implementación con **Polly** en ASP.NET Core:
 
-- **Retry con Backoff Exponencial:** ante error 503 o timeout de la pasarela de pagos Culqi, se reintenta 3 veces con espera incremental (2 s, 4 s, 8 s) más jitter.
+- **Retry con Backoff Exponencial:** ante error 503 o timeout de la pasarela de pagos Mercado Pago, se reintenta 3 veces con espera incremental (2 s, 4 s, 8 s) más jitter.
 - **Circuit Breaker:** si el servicio externo falla 5 veces consecutivas, el circuito se abre durante 30 segundos, rechazando nuevas solicitudes de inmediato y retornando un mensaje controlado al usuario.
 
 **Driver relacionado:** DA09, DA10
@@ -245,7 +245,7 @@ Agente ───────────────┘
 Dominio / Aplicación
         │
         ▼
-  IPaymentGateway ──────► CulqiPaymentAdapter ──► Culqi
+  IPaymentGateway ──────► MercadoPagoPaymentAdapter ──► Mercado Pago
   INotificationGateway ─► WhatsAppNotificationAdapter ────────► WhatsApp Business Cloud API
 ```
 
@@ -292,13 +292,13 @@ Un cambio de pasarela de pagos o de canal de notificaciones afecta únicamente a
 | **AC01 — Rendimiento** | DA10 | Procesamiento asíncrono | RabbitMQ para notificaciones y eventos secundarios |
 | **AC02 — Escalabilidad** | DA01, DA05 | Balanceo de carga | Nginx + múltiples instancias stateless de la API |
 | **AC03 — Disponibilidad** | DA05, DA06 | Instancias stateless y recuperación | Réplica de lectura fuera de v1; evolución futura |
-| **AC03 — Disponibilidad** | DA09, DA10 | Circuit Breaker y reintentos | Polly con backoff exponencial ante Culqi y WhatsApp |
+| **AC03 — Disponibilidad** | DA09, DA10 | Circuit Breaker y reintentos | Polly con backoff exponencial ante Mercado Pago y WhatsApp |
 | **AC04 — Seguridad** | DA04, DA06 | Autenticación y autorización RBAC | Tokens JWT con Claims de Rol, Empresa y Agencia |
 | **AC04 — Seguridad** | DA04 | Rate Limiting | RateLimiter Middleware contra fuerza bruta y scraping |
 | **AC05 — Concurrencia** | DA02, DA03 | Bloqueo pesimista e índice único parcial | `SELECT FOR UPDATE` + índice único condicional en PostgreSQL |
 | **AC06 — Integridad y consistencia** | DA03, DA07, DA08 | Bloqueo pesimista + transacciones ACID | Transacciones PostgreSQL sobre reservas y disponibilidad |
 | **AC07 — Mantenibilidad** | DA05, DA14 | Aislamiento modular por contratos | Interfaces públicas de aplicación entre módulos del monolito |
-| **AC08 — Interoperabilidad** | DA09, DA10, DA13 | Patrón Adapter | Adaptadores de Culqi y WhatsApp Business Cloud API |
+| **AC08 — Interoperabilidad** | DA09, DA10, DA13 | Patrón Adapter | Adaptadores de Mercado Pago y WhatsApp Business Cloud API |
 | **AC09 — Trazabilidad** | DA04, DA12; decisión ADR-15 | Auditoría y logs estructurados | Serilog con campos de auditoría en todas las operaciones críticas |
 | **AC10 — Usabilidad** | DA03, DA04, DA07 | Interfaz por rol y sistema de diseño consistente | Navegación por rol y mapa visual de asientos (DESIGN.md) |
 

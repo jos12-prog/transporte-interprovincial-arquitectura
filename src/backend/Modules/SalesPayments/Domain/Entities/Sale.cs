@@ -12,7 +12,9 @@ public sealed class Sale
     public Guid CompanyId { get; private set; }
     public Guid AgencyId { get; private set; }
     public Guid TripId { get; private set; }
-    public Guid AgentUserId { get; private set; }
+    public Guid? AgentUserId { get; private set; }
+    public Guid? PassengerUserId { get; private set; }
+    public SaleChannel Channel { get; private set; }
     public Guid ReservationId { get; private set; }
     public Guid ClientRequestId { get; private set; }
     public int SeatCount { get; private set; }
@@ -60,7 +62,7 @@ public sealed class Sale
 
         if (unitPrice <= 0 || decimal.Round(unitPrice, 2) != unitPrice)
         {
-            throw new ArgumentOutOfRangeException(nameof(unitPrice), "Trip price must be positive and use PEN cents.");
+            throw new ArgumentOutOfRangeException(nameof(unitPrice), "Trip price must be positive and use PEN with two decimals.");
         }
 
         Id = id;
@@ -76,8 +78,41 @@ public sealed class Sale
         TotalAmount = unitPrice * seatCount;
         Currency = CurrencyCode;
         Status = SaleStatus.Issued;
+        Channel = SaleChannel.Counter;
         CreatedAtUtc = createdAtUtc.ToUniversalTime();
         Payment = new Payment(Id, paymentMethod, TotalAmount, amountReceived, operationCode, createdAtUtc);
+    }
+
+    private Sale(Guid id, string code, Guid companyId, Guid agencyId, Guid tripId, Guid passengerUserId,
+        Guid reservationId, Guid clientRequestId, decimal unitPrice, int seatCount, Payment payment, DateTimeOffset createdAtUtc)
+    {
+        if (new[] { id, companyId, agencyId, tripId, passengerUserId, reservationId, clientRequestId }.Any(value => value == Guid.Empty))
+            throw new ArgumentException("Sale, tenant, trip, passenger, reservation and idempotency identifiers are required.");
+        if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("A sale code is required.", nameof(code));
+        if (seatCount is < 1 or > MaximumSeats) throw new ArgumentOutOfRangeException(nameof(seatCount));
+        if (unitPrice <= 0 || decimal.Round(unitPrice, 2) != unitPrice) throw new ArgumentOutOfRangeException(nameof(unitPrice));
+        ArgumentNullException.ThrowIfNull(payment);
+        if (payment.Status != PaymentStatus.Approved || payment.ReservationId != reservationId || payment.PassengerUserId != passengerUserId ||
+            payment.Amount != unitPrice * seatCount || payment.SaleId is not null)
+            throw new ArgumentException("The approved payment does not match this digital sale.", nameof(payment));
+
+        Id = id;
+        Code = code.Trim();
+        CompanyId = companyId;
+        AgencyId = agencyId;
+        TripId = tripId;
+        PassengerUserId = passengerUserId;
+        ReservationId = reservationId;
+        ClientRequestId = clientRequestId;
+        SeatCount = seatCount;
+        UnitPrice = unitPrice;
+        TotalAmount = unitPrice * seatCount;
+        Currency = CurrencyCode;
+        Status = SaleStatus.Issued;
+        Channel = SaleChannel.Digital;
+        CreatedAtUtc = createdAtUtc.ToUniversalTime();
+        payment.AttachToSale(id);
+        Payment = payment;
     }
 
     public static Sale Create(
@@ -97,4 +132,10 @@ public sealed class Sale
         string? operationCode = null) =>
         new(id, code, companyId, agencyId, tripId, agentUserId, reservationId, clientRequestId,
             unitPrice, seatCount, paymentMethod, amountReceived, operationCode, createdAtUtc);
+
+    public static Sale CreateDigital(Guid id, string code, Guid companyId, Guid agencyId, Guid tripId,
+        Guid passengerUserId, Guid reservationId, Guid clientRequestId, decimal unitPrice, int seatCount,
+        Payment approvedPayment, DateTimeOffset createdAtUtc) =>
+        new(id, code, companyId, agencyId, tripId, passengerUserId, reservationId, clientRequestId,
+            unitPrice, seatCount, approvedPayment, createdAtUtc);
 }

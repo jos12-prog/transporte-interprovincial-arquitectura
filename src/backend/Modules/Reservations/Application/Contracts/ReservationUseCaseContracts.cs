@@ -15,6 +15,19 @@ public sealed record ReservationHoldResult(
     string HoldToken,
     DateTimeOffset ExpiresAtUtc);
 
+public sealed record ReservationPassengerInput(
+    Guid ReservationSeatId,
+    PassengerDocumentType? DocumentType,
+    string? DocumentNumber,
+    string FirstNames,
+    string LastNames);
+
+public sealed record UpdateReservationCheckoutRequest(
+    string ContactPhone,
+    string ContactEmail,
+    bool WhatsappConsent,
+    IReadOnlyList<ReservationPassengerInput> Passengers);
+
 public sealed class ReservationValidationException(string message) : Exception(message);
 public sealed class ReservationNotFoundException(string message) : Exception(message);
 public sealed class ReservationConflictException(string message) : Exception(message);

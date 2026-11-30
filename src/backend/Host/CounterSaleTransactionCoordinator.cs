@@ -190,7 +190,8 @@ public sealed class CounterSaleTransactionCoordinator(
             tripSeats.GetValueOrDefault(item.TripSeatId)?.SeatNumber ?? 0, item.Ticket!.Code, "Issued",
             item.Passenger?.FirstNames ?? "", item.Passenger?.LastNames ?? "", item.Passenger?.Dni,
             tripSeats.GetValueOrDefault(item.TripSeatId)?.Floor ?? 1, item.Passenger?.Phone ?? "")).ToArray();
-        return new CounterSaleResult(sale.Id, sale.Code, sale.TripId, sale.AgencyId, sale.AgentUserId,
+        return new CounterSaleResult(sale.Id, sale.Code, sale.TripId, sale.AgencyId,
+            sale.AgentUserId ?? throw new InvalidOperationException("A counter sale must have an agent."),
             sale.UnitPrice, sale.SeatCount, sale.TotalAmount, sale.Currency, sale.Payment.Method,
             sale.Payment.AmountReceived, sale.Payment.Change, sale.Status.ToString(), sale.CreatedAtUtc, tickets);
     }

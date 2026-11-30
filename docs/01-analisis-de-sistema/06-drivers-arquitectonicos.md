@@ -16,7 +16,7 @@ Los drivers identificados permiten justificar posteriormente el estilo arquitect
 | **DA06** | El sistema debe mantener tiempos de respuesta adecuados durante periodos de alta demanda. | AC01, AC02, RC12 | Influye en la utilización de caché, optimización de consultas y distribución de carga. |
 | **DA07** | El sistema debe permitir que las operaciones digitales y presenciales utilicen una disponibilidad común. | RF23, RF24, RF26, RC07 | Obliga a centralizar la disponibilidad y evitar fuentes independientes que puedan generar inconsistencias. |
 | **DA08** | El sistema debe mantener una reserva temporal durante un periodo limitado y liberarla automáticamente si no se confirma el pago. | RF07–RF13, RC08 | Influye en la gestión de estados, expiración de reservas, tareas programadas y actualización de disponibilidad. |
-| **DA09** | El sistema debe integrar una pasarela de pago externa sin acoplar la lógica de negocio al proveedor. | RF18–RF21, RC10, AC08 | Determina el uso de un adaptador para aislar la integración de Culqi y facilitar una futura sustitución del proveedor. |
+| **DA09** | El sistema debe integrar una pasarela de pago externa sin acoplar la lógica de negocio al proveedor. | RF18–RF21, RC10, AC08 | Determina el uso de un adaptador para aislar la integración de Mercado Pago y facilitar una futura sustitución del proveedor. |
 | **DA10** | El sistema debe enviar notificaciones sin bloquear las operaciones principales de reserva y venta. | RF47, RF48, RC11, RC13 | Influye en el procesamiento asíncrono y en el uso de una cola de eventos para desacoplar las notificaciones. |
 | **DA11** | El sistema debe soportar consultas frecuentes sin generar una carga innecesaria sobre la base de datos. | AC01, RC12 | Justifica la incorporación de una capa de caché para información de consulta frecuente. |
 | **DA12** | El sistema debe mantener trazabilidad de las operaciones administrativas y críticas. | RF43, AC09 | Influye en el diseño de auditoría, registros estructurados y mecanismos de seguimiento. |
@@ -120,9 +120,9 @@ CONFIRMADA     EXPIRED
 
 ### DA09 — Integración de pagos
 
-La solución utilizará **Culqi** como proveedor externo de pagos.
+La solución utilizará **Mercado Pago** como proveedor externo de pagos.
 
-La lógica de reservas no deberá depender directamente de la implementación específica de Culqi.
+La lógica de reservas no deberá depender directamente de la implementación específica de Mercado Pago.
 
 ```text
 Reserva
@@ -131,7 +131,7 @@ Servicio de pagos
    ↓
 Payment Adapter
    ↓
-Culqi
+Mercado Pago
    ↓
 Resultado del pago
    ↓
@@ -233,7 +233,7 @@ Se deberá identificar como mínimo:
 | **DA06 - Rendimiento** | Redis para búsquedas y catálogos; optimización y escalamiento. | ADR-09, ADR-14 |
 | **DA07 - Disponibilidad común** | Fuente transaccional única para canales web y presencial. | ADR-04, ADR-07 |
 | **DA08 - Reserva temporal** | Estados de reserva, expiración distribuida y liberación de asientos. | ADR-08 |
-| **DA09 - Pagos** | Culqi Checkout, adaptador, validación de respuesta/webhook e idempotencia. | ADR-11 |
+| **DA09 - Pagos** | Card Payment Brick de Mercado Pago, adaptador, validación de respuesta/webhook e idempotencia. | ADR-11 |
 | **DA10 - Notificaciones** | Transactional Outbox, RabbitMQ y consumidor de WhatsApp. | ADR-10, ADR-12 |
 | **DA11 - Consultas frecuentes** | Redis con TTL de 60 s para búsquedas y catálogos. | ADR-09 |
 | **DA12 - Auditoría** | Registro de eventos y operaciones críticas. | ADR-13, ADR-15 |
@@ -291,7 +291,7 @@ Los siguientes aspectos deberán ser definidos en la siguiente etapa:
 3. Estrategia de expiración automática de reservas.
 4. Estrategia de caché con Redis.
 5. Diseño de la cola de eventos con RabbitMQ.
-6. Integración de Culqi mediante Adapter.
+6. Integración de Mercado Pago mediante Adapter.
 7. Integración de WhatsApp mediante procesamiento asíncrono.
 8. Modelo de aislamiento multiempresa y multiagencia.
 9. Estrategia de autenticación y autorización.

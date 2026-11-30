@@ -10,7 +10,7 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
     {
         builder.ToTable("tickets");
         builder.HasKey(ticket => ticket.Id);
-        builder.Property(ticket => ticket.Id).HasColumnName("id");
+        builder.Property(ticket => ticket.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(ticket => ticket.ReservationSeatId).HasColumnName("reservation_seat_id").IsRequired();
         builder.Property(ticket => ticket.Code).HasColumnName("ticket_code").HasMaxLength(40).IsRequired();
         builder.Property(ticket => ticket.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();

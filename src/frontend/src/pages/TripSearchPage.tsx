@@ -1,11 +1,14 @@
 import { ArrowLeftRight, ArrowRight, CalendarDays, MapPin, Search } from 'lucide-react';
-import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { FormEvent, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import ayacuchoImage from '@/assets/search/fondo.jpg';
 import limaImage from '@/assets/search/fondo-2.jpg';
 import huantaImage from '@/assets/search/fondo-3.jpg';
 import puquioImage from '@/assets/search/fondo-4.jpg';
 import { limaToday } from '@/api/trips';
+import { useAuth } from '@/auth/AuthContext';
+import { getMyReservations, type PassengerReservationSummary } from '@/api/reservations';
+import { formatLimaTripDateTime } from '@/lib/format';
 
 const cities = ['Ayacucho', 'Lima', 'Huanta', 'San Miguel', 'Cangallo', 'Vilcas Huamán', 'Puquio', 'Coracora', 'Huancapi', 'Querobamba'];
 const popularRoutes = [
@@ -17,10 +20,23 @@ const popularRoutes = [
 
 export function TripSearchPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
   const [origin, setOrigin] = useState('Ayacucho');
   const [destination, setDestination] = useState('Lima');
   const [date, setDate] = useState(limaToday());
   const [error, setError] = useState<string | null>(null);
+  const [nextTrip, setNextTrip] = useState<PassengerReservationSummary | null>(null);
+
+  useEffect(() => {
+    if (!session) { setNextTrip(null); return; }
+    let active = true;
+    getMyReservations(session.accessToken).then(rows => {
+      const upcoming = rows.filter(row => row.status === 'Confirmed' && row.departureAtUtc && new Date(row.departureAtUtc).getTime() >= Date.now())
+        .sort((a, b) => new Date(a.departureAtUtc!).getTime() - new Date(b.departureAtUtc!).getTime())[0];
+      if (active) setNextTrip(upcoming ?? null);
+    }).catch(() => { if (active) setNextTrip(null); });
+    return () => { active = false; };
+  }, [session]);
 
   function goToResults(routeOrigin: string, routeDestination: string, routeDate: string) {
     const query = new URLSearchParams({ origin: routeOrigin, destination: routeDestination, date: routeDate });
@@ -50,7 +66,7 @@ export function TripSearchPage() {
         style={{ backgroundImage: `linear-gradient(90deg, rgba(6,63,54,.96), rgba(6,63,54,.66) 58%, rgba(6,63,54,.2)), url(${ayacuchoImage})` }}
       >
         <div className="mx-auto max-w-container px-page-gutter pb-28 pt-12 sm:pb-32 sm:pt-16">
-          <p className="text-sm font-semibold text-accent-500">Viaja seguro por el Perú</p>
+          {session?.user.fullName ? <p className="text-sm font-semibold text-accent-500">Hola, {session.user.fullName.split(/\s+/)[0]}</p> : <p className="text-sm font-semibold text-accent-500">Viaja seguro por el Perú</p>}
           <h1 className="mt-2 max-w-2xl font-display text-3xl font-extrabold leading-tight sm:text-5xl">
             ¿A dónde viajamos esta vez?
           </h1>
@@ -121,6 +137,8 @@ export function TripSearchPage() {
           ))}
         </div>
       </section>
+      {session && nextTrip ? <section className="mx-auto max-w-container px-page-gutter pb-8"><article className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-primary-100 bg-primary-50 p-5"><div><p className="text-xs font-bold uppercase tracking-wide text-primary-700">Tu próximo viaje</p><h2 className="mt-1 font-display text-lg font-bold">{nextTrip.origin} → {nextTrip.destination}</h2><p className="mt-1 text-sm text-neutral-700">{nextTrip.departureAtUtc ? formatLimaTripDateTime(nextTrip.departureAtUtc) : ''} · {nextTrip.vehicleName}</p></div><Link to="/pasajero/pasajes" className="font-semibold text-primary-700 underline">Ver mis viajes</Link></article></section> : null}
+      <section aria-label="Pago seguro y pasaje digital" className="mx-auto grid max-w-container gap-4 px-page-gutter pb-12 sm:grid-cols-2"><article className="rounded-card border border-neutral-200 bg-white p-5"><h2 className="font-semibold text-neutral-900">Pago protegido</h2><p className="mt-1 text-sm text-neutral-600">Paga con tarjeta de forma segura con Mercado Pago</p></article><article className="rounded-card border border-neutral-200 bg-white p-5"><h2 className="font-semibold text-neutral-900">Tu pasaje digital</h2><p className="mt-1 text-sm text-neutral-600">Con código QR, listo para descargar</p></article></section>
     </div>
   );
 }

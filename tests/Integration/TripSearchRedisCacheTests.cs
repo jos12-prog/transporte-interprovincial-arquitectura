@@ -30,7 +30,7 @@ public sealed class TripSearchRedisCacheTests
         var scheduling = new FakeTransportSchedulingApi([trip]);
         var companies = new FakeCompaniesAgenciesApi(
             [new PublicAgencySummary(companyId, "Andes Express", agencyId, "Agencia Ayacucho", "Ayacucho")]);
-        var useCase = new SearchTripsUseCase(scheduling, companies, cache);
+        var useCase = new SearchTripsUseCase(scheduling, companies, cache, TimeProvider.System);
         var request = new SearchTripsRequest("Ayacucho", "Lima", new DateOnly(2026, 11, 23));
 
         var miss = await useCase.ExecuteAsync(request);
@@ -59,7 +59,7 @@ public sealed class TripSearchRedisCacheTests
             provider.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>());
         var scheduling = new FakeTransportSchedulingApi([]);
         var companies = new FakeCompaniesAgenciesApi([]);
-        var useCase = new SearchTripsUseCase(scheduling, companies, cache);
+        var useCase = new SearchTripsUseCase(scheduling, companies, cache, TimeProvider.System);
 
         var result = await useCase.ExecuteAsync(new SearchTripsRequest("Ayacucho", "Lima", new DateOnly(2026, 11, 23)));
 
@@ -82,6 +82,9 @@ public sealed class TripSearchRedisCacheTests
 
         public Task<SeatLayoutDto?> GetSeatLayoutAsync(Guid tripId, CancellationToken cancellationToken = default) =>
             Task.FromResult<SeatLayoutDto?>(null);
+
+        public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<OnlineTripPaymentDetails?>(null);
     }
 
     private sealed class FakeCompaniesAgenciesApi(IReadOnlyList<PublicAgencySummary> agencies) : ICompaniesAgenciesApi

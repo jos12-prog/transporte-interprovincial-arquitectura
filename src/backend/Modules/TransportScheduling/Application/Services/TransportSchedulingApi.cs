@@ -78,6 +78,9 @@ public sealed class TransportSchedulingApi(
     public Task<SeatLayoutDto?> GetSeatLayoutAsync(Guid tripId, CancellationToken cancellationToken = default) =>
         tripSearchRepository.GetSeatLayoutAsync(tripId, cancellationToken);
 
+    public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
+        tripSearchRepository.GetOnlineTripPaymentDetailsAsync(tripId, cancellationToken);
+
     private async Task<VehicleModelAdminDto> ToDtoAsync(VehicleModel model, CancellationToken cancellationToken) =>
         ToDto(model, await AdminRepository.IsVehicleModelInUseAsync(model.Id, cancellationToken));
 

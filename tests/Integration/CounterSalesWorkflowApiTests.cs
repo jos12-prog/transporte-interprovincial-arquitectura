@@ -45,13 +45,15 @@ public sealed class CounterSalesWorkflowApiTests
         Assert.DoesNotContain("passenger", JsonSerializer.Serialize(seatMap), StringComparison.OrdinalIgnoreCase);
         var available = seatMap.Seats.Where(seat => seat.Status == "Available").ToArray();
         Assert.True(available.Length >= 3);
+        var passengerToken = await RegisterPassengerAsync(client);
 
         // Una retención digital mantiene el asiento fuera de venta hasta que su titular la libere.
-        using var holdResponse = await client.PostAsJsonAsync("/api/v1/reservations/holds", new
+        using var holdRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/reservations/holds")
         {
-            tripId = departures.TripId,
-            tripSeatIds = new[] { available[0].TripSeatId }
-        });
+            Content = JsonContent.Create(new { tripId = departures.TripId, tripSeatIds = new[] { available[0].TripSeatId } })
+        };
+        holdRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", passengerToken);
+        using var holdResponse = await client.SendAsync(holdRequest);
         holdResponse.EnsureSuccessStatusCode();
         using var holdJson = JsonDocument.Parse(await holdResponse.Content.ReadAsStringAsync());
         var holdId = holdJson.RootElement.GetProperty("reservationId").GetGuid();
@@ -61,6 +63,7 @@ public sealed class CounterSalesWorkflowApiTests
         Assert.Equal(HttpStatusCode.Conflict, heldConflict.StatusCode);
         await AssertProblemAsync(heldConflict, HttpStatusCode.Conflict);
         using var releaseRequest = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/reservations/holds/{holdId}");
+        releaseRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", passengerToken);
         releaseRequest.Headers.Add("X-Hold-Token", holdToken);
         using var release = await client.SendAsync(releaseRequest);
         Assert.Equal(HttpStatusCode.NoContent, release.StatusCode);
@@ -188,6 +191,26 @@ public sealed class CounterSalesWorkflowApiTests
         response.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return document.RootElement.GetProperty("accessToken").GetString()!;
+    }
+
+    private static async Task<string> RegisterPassengerAsync(HttpClient client)
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        var registration = new
+        {
+            firstNames = "Pasajero de prueba",
+            lastNames = "Counter Sales",
+            documentType = "Dni",
+            documentNumber = Random.Shared.Next(10_000_000, 99_999_999).ToString(),
+            email = $"counter-passenger-{unique}@example.test",
+            phoneNumber = "999111222",
+            password = "Integration-passenger-password",
+            termsAccepted = true,
+            whatsappConsent = false
+        };
+        using var registered = await client.PostAsJsonAsync("/api/v1/auth/register", registration);
+        Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+        return await LoginAsync(client, registration.email, registration.password);
     }
 
     private static async Task AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status)

@@ -24,9 +24,11 @@ public static class InfrastructureRegistration
         services.AddScoped<GetTripSeatMapUseCase>();
         services.AddScoped<CreateReservationHoldUseCase>();
         services.AddScoped<ReleaseReservationHoldUseCase>();
+        services.AddScoped<UpdateReservationCheckoutUseCase>();
         services.AddScoped<ExpireReservationHoldsUseCase>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IReservationsApi, ReservationsApi>();
+        services.AddScoped<IReservationsOnlinePaymentsApi, ReservationsOnlinePaymentsApi>();
         services.AddScoped<IReservationsCounterSalesApi, ReservationsCounterSalesApi>();
         services.AddHostedService<ReservationHoldExpirationWorker>();
         return services;

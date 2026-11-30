@@ -99,7 +99,7 @@ La implementación de `IReservationRepository` se llama `EfReservationRepository
 
 ### Adapter / Gateway
 
-No se encontraron clases `CulqiPaymentAdapter`, `WhatsAppNotificationAdapter` ni contratos `IPaymentGateway`/`INotificationGateway` implementados en `src/backend`. Pagos externos y WhatsApp están fuera del alcance del Sprint 2. Por eso no se presenta una integración externa ficticia como ejemplo ya implementado.
+En el Sprint 3, `IPaymentGateway` (`src/backend/Modules/SalesPayments/Application/Contracts/IPaymentGateway.cs`) tiene dos implementaciones en Infraestructura: `MercadoPagoPaymentAdapter`, que habla con la API de Mercado Pago, y `FakePaymentGateway`, para desarrollo y CI. Los casos de uso no conocen al proveedor. `WhatsAppNotificationAdapter` e `INotificationGateway` siguen sin implementar, porque WhatsApp es de otro change.
 
 Sí está implementado el límite de módulos por contratos Gateway/API. Por ejemplo, `TransportSchedulingApi` implementa `ITransportSchedulingApi`; el registro enlaza ambas piezas. Es una fachada/adaptador interno del módulo y no un adaptador hacia un proveedor externo:
 

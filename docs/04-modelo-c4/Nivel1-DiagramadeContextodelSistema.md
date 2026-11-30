@@ -41,7 +41,7 @@ Su objetivo principal es definir de forma explícita el **límite del sistema de
 
 | Sistema Externo | Responsabilidad en el Diagrama | Interacción con la Plataforma |
 |---|---|---|
-| **Culqi (Pasarela de Pagos)** | Procesamiento y verificación de pagos electrónicos (EXT01). | La plataforma **solicita y verifica pagos** mediante transacciones seguras y adaptadores (`IPaymentGateway`). |
+| **Mercado Pago (Pasarela de Pagos)** | Procesamiento y verificación de pagos electrónicos (EXT01). | La plataforma **solicita y verifica pagos** mediante transacciones seguras y adaptadores (`IPaymentGateway`). |
 | **WhatsApp Business Cloud API** | Entrega de comunicaciones directas a pasajeros (EXT02). | La plataforma **solicita notificaciones** de confirmaciones, pasajes emitidos, recordatorios y alertas preventivas de alta demanda. |
 
 ---
@@ -52,5 +52,5 @@ Su objetivo principal es definir de forma explícita el **límite del sistema de
 2. **Agente / Vendedor → Plataforma (Opera):** El personal de agencia interactúa con la interfaz web de ventanilla para consultar disponibilidad compartida, registrar reservas presenciales, procesar cobros y emitir pasajes.
 3. **Administrador de Agencia → Plataforma (Administra):** Configura frecuencias de viajes, unidades de transporte (buses, combis, minivanes), tarifas, horarios y supervisa las ventas y ocupación de sus agencias asignadas.
 4. **Superadministrador → Plataforma (Supervisa y configura):** Registra empresas de transporte, activa o desactiva agencias, asigna administradores, audita eventos y mantiene parámetros globales del sistema.
-5. **Plataforma → Culqi (Solicita y verifica pagos):** Culqi Checkout entrega un token; el backend crea el cargo, valida la respuesta y reconcilia webhooks firmados HMAC de forma idempotente por `charge_id`. Si una aprobación llega después de expirar la retención, confirma solo si todos los asientos siguen libres; en caso contrario registra el reembolso.
+5. **Plataforma → Mercado Pago (Solicita y verifica pagos):** el Card Payment Brick entrega un token; el backend crea la order, valida la respuesta y reconcilia webhooks firmados HMAC consultando la order, de forma idempotente por los identificadores del proveedor. Si una aprobación llega después de expirar la retención, confirma solo si todos los asientos siguen libres; en caso contrario registra el reembolso.
 6. **Plataforma → WhatsApp Business Cloud API (Solicita notificaciones):** Despacha confirmaciones de reserva, pasajes digitales emitidos, recordatorios y alertas preventivas de forma desacoplada y asíncrona.

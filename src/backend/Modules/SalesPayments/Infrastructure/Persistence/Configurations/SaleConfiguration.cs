@@ -17,7 +17,10 @@ public sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(sale => sale.CompanyId).HasColumnName("company_id").IsRequired();
         builder.Property(sale => sale.AgencyId).HasColumnName("agency_id").IsRequired();
         builder.Property(sale => sale.TripId).HasColumnName("trip_id").IsRequired();
-        builder.Property(sale => sale.AgentUserId).HasColumnName("agent_user_id").IsRequired();
+        builder.Property(sale => sale.AgentUserId).HasColumnName("agent_user_id");
+        builder.Property(sale => sale.PassengerUserId).HasColumnName("passenger_user_id");
+        builder.Property(sale => sale.Channel).HasColumnName("channel").HasConversion<string>().HasMaxLength(16)
+            .HasDefaultValue(TransportPlatform.Modules.SalesPayments.Domain.Enums.SaleChannel.Counter).IsRequired();
         builder.Property(sale => sale.ReservationId).HasColumnName("reservation_id").IsRequired();
         builder.Property(sale => sale.ClientRequestId).HasColumnName("client_request_id").IsRequired();
         builder.Property(sale => sale.SeatCount).HasColumnName("seat_count").IsRequired();

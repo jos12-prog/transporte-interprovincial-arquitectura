@@ -4,6 +4,8 @@ namespace TransportPlatform.Shared.Contracts.Modules;
 
 public interface ITransportSchedulingApi
 {
+    Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
         TripSearchCriteria criteria,
         CancellationToken cancellationToken = default);

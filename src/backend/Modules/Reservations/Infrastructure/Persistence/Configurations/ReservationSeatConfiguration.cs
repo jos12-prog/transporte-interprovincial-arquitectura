@@ -17,6 +17,8 @@ public sealed class ReservationSeatConfiguration : IEntityTypeConfiguration<Rese
         builder.OwnsOne(seat => seat.Passenger, passenger =>
         {
             passenger.Property(value => value.Dni).HasColumnName("dni").HasMaxLength(8).IsRequired(false);
+            passenger.Property(value => value.DocumentType).HasColumnName("document_type").HasConversion<string>().HasMaxLength(16).IsRequired(false);
+            passenger.Property(value => value.DocumentNumber).HasColumnName("document_number").HasMaxLength(32).IsRequired(false);
             passenger.Property(value => value.FirstNames).HasColumnName("first_name").HasMaxLength(160);
             passenger.Property(value => value.LastNames).HasColumnName("last_name").HasMaxLength(160);
             passenger.Property(value => value.Phone).HasColumnName("phone").HasMaxLength(9).IsRequired(false);

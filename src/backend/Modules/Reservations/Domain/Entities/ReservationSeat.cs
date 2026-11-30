@@ -49,6 +49,24 @@ public sealed class ReservationSeat
         Passenger = passenger;
     }
 
+    public void UpdatePassengerDuringHold(PassengerDetails passenger)
+    {
+        ArgumentNullException.ThrowIfNull(passenger);
+        if (Status != ReservationStatus.Held || Ticket is not null)
+        {
+            throw new InvalidOperationException("Passenger details can only be edited while the seat is held and before a ticket is issued.");
+        }
+
+        Passenger = passenger;
+    }
+
+    internal void ConfirmAfterLatePayment()
+    {
+        if (Status != ReservationStatus.Expired)
+            throw new InvalidOperationException($"Reservation seat cannot transition from {Status} after a late payment.");
+        Status = ReservationStatus.Confirmed;
+    }
+
     public Ticket IssueTicket(string code, DateTimeOffset issuedAt)
     {
         if (Status != ReservationStatus.Confirmed || Passenger is null || Ticket is not null)

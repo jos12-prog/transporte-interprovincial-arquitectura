@@ -17,6 +17,7 @@ interface TripSearchResult {
 
 function limaServiceDate(): string {
   const limaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
+  limaNow.setUTCDate(limaNow.getUTCDate() + 1);
   return limaNow.toISOString().slice(0, 10);
 }
 
@@ -32,6 +33,7 @@ describe('public trip-search API', () => {
     expect(firstResponse.status).toBe(200);
     expect(['HIT', 'MISS']).toContain(firstResponse.headers.get('x-cache'));
     expect(firstResults.length).toBeGreaterThan(0);
+    expect(firstResults.every((trip) => Date.parse(trip.departureAtUtc) > Date.now())).toBe(true);
     expect(firstResults[0]).toEqual(expect.objectContaining({
       companyName: expect.any(String),
       agencyName: expect.any(String),

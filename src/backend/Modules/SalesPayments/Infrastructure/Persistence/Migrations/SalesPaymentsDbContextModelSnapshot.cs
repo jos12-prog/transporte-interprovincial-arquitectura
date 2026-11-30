@@ -75,7 +75,7 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("amount_received");
 
-                    b.Property<DateTimeOffset>("ApprovedAtUtc")
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at_utc");
 
@@ -83,6 +83,17 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("change_amount");
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<DateTimeOffset?>("CreatedAtUtc")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Method")
                         .IsRequired()
@@ -95,7 +106,29 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasColumnType("character varying(30)")
                         .HasColumnName("operation_code");
 
-                    b.Property<Guid>("SaleId")
+                    b.Property<Guid?>("PassengerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("passenger_user_id");
+
+                    b.Property<string>("ProviderOrderId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("provider_order_id");
+
+                    b.Property<string>("ProviderPaymentId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("provider_payment_id");
+
+                    b.Property<DateTimeOffset?>("RefundedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_at_utc");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<Guid?>("SaleId")
                         .HasColumnType("uuid")
                         .HasColumnName("sale_id");
 
@@ -105,10 +138,35 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<string>("UserMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("user_message");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ProviderOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_payments_provider_order_id")
+                        .HasFilter("provider_order_id IS NOT NULL");
+
+                    b.HasIndex("ProviderPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_payments_provider_payment_id")
+                        .HasFilter("provider_payment_id IS NOT NULL");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_payments_pending_reservation")
+                        .HasFilter("reservation_id IS NOT NULL AND status = 'Pending'");
 
                     b.HasIndex("SaleId")
                         .IsUnique();
+
+                    b.HasIndex("PassengerUserId", "ReservationId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_payments_passenger_reservation_request")
+                        .HasFilter("client_request_id IS NOT NULL");
 
                     b.ToTable("payments", "sales_payments");
                 });
@@ -124,9 +182,17 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasColumnType("uuid")
                         .HasColumnName("agency_id");
 
-                    b.Property<Guid>("AgentUserId")
+                    b.Property<Guid?>("AgentUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("agent_user_id");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Counter")
+                        .HasColumnName("channel");
 
                     b.Property<Guid>("ClientRequestId")
                         .HasColumnType("uuid")
@@ -153,6 +219,10 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<Guid?>("PassengerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("passenger_user_id");
 
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uuid")
@@ -202,8 +272,7 @@ namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence.Mig
                     b.HasOne("TransportPlatform.Modules.SalesPayments.Domain.Entities.Sale", null)
                         .WithOne("Payment")
                         .HasForeignKey("TransportPlatform.Modules.SalesPayments.Domain.Entities.Payment", "SaleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("TransportPlatform.Modules.SalesPayments.Domain.Entities.Sale", b =>

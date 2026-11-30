@@ -8,7 +8,7 @@ Cada historia se expresa desde la perspectiva del actor que utilizará el sistem
 
 La solución contempla cuatro actores humanos: **Pasajero, Agente/Vendedor, Administrador de Agencia y Superadministrador**.
 
-Las empresas de transporte y las agencias constituyen entidades organizacionales del sistema, mientras que Culqi y WhatsApp Business Cloud API corresponden a integraciones externas.
+Las empresas de transporte y las agencias constituyen entidades organizacionales del sistema, mientras que Mercado Pago y WhatsApp Business Cloud API corresponden a integraciones externas.
 
 ---
 

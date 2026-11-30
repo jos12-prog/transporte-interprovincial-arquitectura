@@ -18,13 +18,13 @@ Cada componente tiene responsabilidades definidas y se comunica con los demás a
 | CA04 | Empresas y Agencias | Gestión de empresas, agencias y asignaciones de administradores y agentes. Superadministrador como actor principal. |
 | CA05 | Transporte y Programación | Rutas, destinos, `VehicleModel` (capacidad y `SeatLayout`), vehículos por placa, horarios, tarifas y viajes programados con `TripSeat`. |
 | CA06 | Reservas y Pasajes | Mapa de asientos numerados, reservas de varios asientos/pasajeros, `HELD` digital, concurrencia, estados y emisión de pasajes. |
-| CA07 | Ventas y Pagos | Venta presencial con pago en efectivo, Yape/Plin o POS y confirmación directa; pagos electrónicos Culqi y reconciliación idempotente. |
+| CA07 | Ventas y Pagos | Venta presencial con pago en efectivo, Yape/Plin o POS y confirmación directa; pagos electrónicos con Mercado Pago y reconciliación idempotente. |
 | CA08 | Consultas y Reportes | Búsqueda pública de viajes, consulta de disponibilidad, reportes de ventas, ocupación y demanda para administradores y superadministrador. |
 | CA09 | Auditoría y Notificaciones | Registro de operaciones críticas, Outbox transaccional y alertas; despacho asíncrono por WhatsApp. |
 | CA10 | Persistencia | Una base PostgreSQL con esquema y `DbContext` por módulo, EF Core 8 y Npgsql; `company_id`/`agency_id`, Global Query Filters y validación en casos de uso. |
 | CA11 | Caché | Redis solo para búsquedas de viajes y catálogos con TTL de 60 s; nunca para mapa exacto de asientos o reservas. |
 | CA12 | Cola de Eventos | RabbitMQ consume eventos persistidos en Outbox y procesa notificaciones de forma asíncrona. |
-| CA13 | Adaptador de Pagos | Interfaz `IPaymentGateway` en Aplicación implementada por `CulqiPaymentAdapter` en Infraestructura. |
+| CA13 | Adaptador de Pagos | Interfaz `IPaymentGateway` en Aplicación implementada por `MercadoPagoPaymentAdapter` en Infraestructura (`FakePaymentGateway` en desarrollo y CI). |
 | CA14 | Adaptador de Notificaciones | Interfaz `INotificationGateway` en Aplicación implementada por `WhatsAppNotificationAdapter` en Infraestructura. |
 
 ---
@@ -69,9 +69,9 @@ Seleccionar varios TripSeat + datos de pasajeros
        ↓
 Reserva digital HELD 10 min; bloqueo transaccional en PostgreSQL (CA10)
        ↓
-Culqi Checkout token → IPaymentGateway (CA13) → cargo / webhook HMAC
-       ├── Primer resultado válido por charge_id: APPROVED → CONFIRMED → ISSUED
-       └── EXPPIRED tardío: confirmar si todos los asientos siguen libres; si no, REFUNDED
+Card Payment Brick token → IPaymentGateway (CA13) → order; webhook firmado HMAC → GET /v1/orders/{id}
+       ├── Primer resultado válido por id de order/pago: APPROVED → CONFIRMED → ISSUED
+       └── EXPIRED tardío: confirmar si todos los asientos siguen libres; si no, REFUNDED
        ↓
 Outbox (CA09) → RabbitMQ (CA12) → WhatsAppNotificationAdapter (CA14)
 ```
@@ -102,6 +102,6 @@ Outbox (CA09) → RabbitMQ (CA12) → WhatsAppNotificationAdapter (CA14)
 - PostgreSQL (CA10) es la fuente de verdad para reservas, disponibilidad, ventas y pagos; cada módulo es propietario de un esquema y `DbContext`.
 - Redis (CA11) no reemplaza las transacciones ni controla la disponibilidad crítica.
 - RabbitMQ (CA12) no confirma ni libera asientos; su función es despachar eventos persistidos en Outbox.
-- Culqi y WhatsApp se consumen únicamente mediante sus adaptadores reemplazables (CA13 y CA14).
+- Mercado Pago y WhatsApp se consumen únicamente mediante sus adaptadores reemplazables (CA13 y CA14).
 - Todas las operaciones privadas validan empresa, agencia y rol antes de ejecutarse.
 - El mecanismo de expiración de reservas opera de forma independiente como proceso en segundo plano, sin bloquear operaciones concurrentes.

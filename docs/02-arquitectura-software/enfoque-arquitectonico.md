@@ -11,7 +11,7 @@ La solución utiliza **Clean Architecture** dentro del monolito modular. Su obje
 | Presentación | Aplicación web responsive y controladores REST; recibe solicitudes y entrega respuestas. | DA03 |
 | Aplicación | Casos de uso, autorización contextual (rol, empresa, agencia) y contratos de integración/persistencia. | DA04, DA06 |
 | Dominio | Entidades, reglas de reservas por TripSeat, disponibilidad, concurrencia, estados y transporte. | DA02, DA03, DA08 |
-| Infraestructura | EF Core, PostgreSQL, Redis, RabbitMQ, Identity y adaptadores de Culqi y WhatsApp. | DA09, DA10, DA11 |
+| Infraestructura | EF Core, PostgreSQL, Redis, RabbitMQ, Identity y adaptadores de Mercado Pago y WhatsApp. | DA09, DA10, DA11 |
 
 ## 3. Diagrama del enfoque
 
@@ -23,7 +23,7 @@ La solución utiliza **Clean Architecture** dentro del monolito modular. Su obje
 
 - **Reservas:** el dominio define las reglas de disponibilidad por `TripSeat`, estados (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`) y concurrencia; la aplicación coordina los casos de uso y `IReservationRepository` accede a PostgreSQL. *(DA02, DA03, DA07, DA08)*
 - **Seguridad:** la aplicación valida rol, `company_id` y agencia activa elegida mediante `X-Agency-Id`, contrastándola con `agency_ids[]`. *(DA04, DA06)*
-- **Pagos:** `IPaymentGateway` (Aplicación) es implementada por `CulqiPaymentAdapter` (Infraestructura). *(DA09, DA11)*
+- **Pagos:** `IPaymentGateway` (Aplicación) es implementada por `MercadoPagoPaymentAdapter` (Infraestructura). *(DA09, DA11)*
 - **Notificaciones:** `INotificationGateway` (Aplicación) es implementada por `WhatsAppNotificationAdapter` (Infraestructura); Outbox y RabbitMQ evitan bloquear la operación principal. *(DA10, DA12)*
 - **Alta demanda:** Redis atiende consultas frecuentes de rutas, horarios y servicios, reduciendo la carga sobre PostgreSQL. RabbitMQ procesa alertas preventivas y tareas secundarias de forma asíncrona. *(DA06, DA10, DA11)*
 

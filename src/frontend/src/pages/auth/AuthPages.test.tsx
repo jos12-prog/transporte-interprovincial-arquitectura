@@ -4,6 +4,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import * as identityApi from '@/api/identity';
+import { safePassengerReturnTo } from '@/auth/returnTo';
 
 jest.mock('@/api/identity', () => ({
   ...jest.requireActual('@/api/identity'),
@@ -11,12 +12,20 @@ jest.mock('@/api/identity', () => ({
   registerPassenger: jest.fn(),
 }));
 
-function renderPage(page: React.ReactNode) {
-  return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/" element={page} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /><Route path="/pasajero/login" element={<h1>Login pasajero</h1>} /></Routes></AuthProvider></MemoryRouter>);
+function renderPage(page: React.ReactNode, initialEntries: Parameters<typeof MemoryRouter>[0]['initialEntries'] = ['/']) {
+  return render(<MemoryRouter initialEntries={initialEntries} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/" element={page} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /><Route path="/pasajero/login" element={<h1>Login pasajero</h1>} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Asientos del viaje</h1>} /></Routes></AuthProvider></MemoryRouter>);
 }
 
 describe('authentication forms', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('allows only internal passenger return routes', () => {
+    expect(safePassengerReturnTo({ pathname: '/pasajero/viajes/trip-1/asientos', search: '?x=1' }))
+      .toBe('/pasajero/viajes/trip-1/asientos?x=1');
+    expect(safePassengerReturnTo('https://evil.example/path')).toBeNull();
+    expect(safePassengerReturnTo('/admin-agencia/rutas')).toBeNull();
+    expect(safePassengerReturnTo('//evil.example')).toBeNull();
+  });
 
   it('submits passenger credentials and redirects by technical role', async () => {
     jest.mocked(identityApi.login).mockResolvedValue({
@@ -30,6 +39,17 @@ describe('authentication forms', () => {
     expect(identityApi.login).toHaveBeenCalledWith('12345678', 'password123');
   });
 
+  it('returns the passenger to a safe internal checkout route after login', async () => {
+    jest.mocked(identityApi.login).mockResolvedValue({
+      accessToken: 'token', expiresAtUtc: '2026-11-25T13:00:00Z', user: { id: 'u1', role: 'passenger' },
+    });
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/login', state: { from: { pathname: '/pasajero/viajes/trip-1/asientos', search: '?x=1' } } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/pasajero/login" element={<LoginPage />} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Asientos del viaje</h1>} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /></Routes></AuthProvider></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Correo o DNI'), { target: { value: '12345678' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    expect(await screen.findByRole('heading', { name: 'Asientos del viaje' })).toBeInTheDocument();
+  });
+
   it('shows API errors accessibly', async () => {
     jest.mocked(identityApi.login).mockRejectedValue(new Error('Credenciales incorrectas.'));
     renderPage(<LoginPage staff />);
@@ -41,21 +61,70 @@ describe('authentication forms', () => {
 
   it('links passenger login to the agency staff login', () => {
     renderPage(<LoginPage />);
-    expect(screen.getByRole('link', { name: 'Inicia sesión aquí' })).toHaveAttribute('href', '/personal/login');
+    expect(screen.getByRole('link', { name: 'Portal de agencias' })).toHaveAttribute('href', '/personal/login');
+  });
+
+  it('matches the passenger login layout and keeps its password controls accessible', () => {
+    renderPage(<LoginPage />);
+    expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
+    expect(screen.getByText('Reserva tu asiento y revisa tus pasajes en un solo lugar.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Correo o DNI')).toHaveAttribute('placeholder', 'nombre@correo.com');
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('placeholder', 'Mínimo 8 caracteres');
+    expect(screen.getByRole('link', { name: '¿La olvidaste?' })).toHaveClass('text-accent-500');
+    expect(screen.getByRole('checkbox', { name: /Mantener la sesión iniciada/ })).toHaveClass('accent-accent-500');
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'text');
+    expect(screen.queryByText('Volver a buscar viajes')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Google/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Carretera interprovincial · Ayacucho')).toBeInTheDocument();
+  });
+
+  it('updates registration placeholders and keeps the development flow free of Google', () => {
+    renderPage(<RegisterPage />);
+    expect(screen.getByRole('heading', { name: 'Crea tu cuenta' })).toBeInTheDocument();
+    expect(screen.getByText('Con tu cuenta reservas en minutos y tienes tus pasajes siempre a la mano.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombres')).toHaveAttribute('placeholder', 'Ana Lucía');
+    expect(screen.getByLabelText('Apellidos')).toHaveAttribute('placeholder', 'Quispe Palomino');
+    expect(screen.getByLabelText('Número')).toHaveAttribute('placeholder', '8 dígitos');
+    fireEvent.change(screen.getByLabelText('Documento'), { target: { value: 'Ce' } });
+    expect(screen.getByLabelText('Número')).toHaveAttribute('placeholder', '9 caracteres');
+    fireEvent.change(screen.getByLabelText('Documento'), { target: { value: 'Passport' } });
+    expect(screen.getByLabelText('Número')).toHaveAttribute('placeholder', 'Hasta 12 caracteres');
+    expect(screen.getByText('Usa al menos 8 caracteres.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'términos' })).toHaveClass('text-accent-500');
+    expect(screen.getByRole('link', { name: 'política de privacidad' })).toHaveClass('text-accent-500');
+    expect(screen.getByRole('link', { name: 'Inicia sesión' })).toHaveAttribute('href', '/pasajero/login');
+    expect(screen.queryByRole('button', { name: /Google/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Enviarme el pasaje y recordatorios por WhatsApp (opcional).')).toBeInTheDocument();
   });
 
   it('registers the supplied passenger fields and redirects to login', async () => {
-    jest.mocked(identityApi.registerPassenger).mockResolvedValue({ userId: 'user-1' });
+    jest.mocked(identityApi.registerPassenger).mockResolvedValue({ userId: 'user-1', user: { id: 'user-1', fullName: 'Ana Pérez', firstNames: 'Ana', lastNames: 'Pérez', email: 'ana@example.test', role: 'passenger', documentType: 'Dni', documentNumber: '12345678', phoneNumber: '999111222' } });
     renderPage(<RegisterPage />);
-    fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Pérez' } });
-    fireEvent.change(screen.getByLabelText('DNI'), { target: { value: '12345678' } });
-    fireEvent.change(screen.getByLabelText('Celular'), { target: { value: '999111222' } });
-    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.test' } });
+    fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Pérez' } });
+    fireEvent.change(screen.getByLabelText('Número'), { target: { value: '12345678' } });
+    fireEvent.change(screen.getByLabelText('Celular (+51)'), { target: { value: '999111222' } });
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@example.test' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    fireEvent.click(screen.getByLabelText(/Acepto los términos/));
+    fireEvent.click(screen.getByRole('button', { name: /Crear cuenta/ }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Login pasajero' })).toBeInTheDocument());
     expect(identityApi.registerPassenger).toHaveBeenCalledWith({
-      fullName: 'Ana Pérez', dni: '12345678', phoneNumber: '999111222', email: 'ana@example.test', password: 'password123',
+      firstNames: 'Ana', lastNames: 'Pérez', documentType: 'Dni', documentNumber: '12345678', phoneNumber: '999111222', email: 'ana@example.test', password: 'password123', termsAccepted: true, whatsappConsent: false,
     });
+  });
+
+  it('requires terms and exposes the password control and strength feedback', () => {
+    renderPage(<RegisterPage />);
+    expect(screen.getByLabelText(/Acepto los términos/)).toBeRequired();
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(screen.getByRole('textbox', { name: 'Contraseña' })).toHaveAttribute('type', 'text');
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Weakpass1!' } });
+    expect(screen.getByText('Contraseña fuerte. Puedes continuar.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Documento')).toHaveValue('Dni');
+    expect(screen.getByLabelText('Celular (+51)')).toHaveAttribute('pattern', '9[0-9]{8}');
   });
 });

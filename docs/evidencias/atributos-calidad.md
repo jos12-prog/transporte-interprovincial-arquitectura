@@ -85,7 +85,7 @@ Además, el circuit breaker evitó errores: aun con la caché desactivada, el tr
 
 - **EQ-09:** repetir la rampa con 1 y 2 réplicas de la API detrás de un balanceador y comparar.
 - **EQ-04:** medir la disponibilidad real con el sistema desplegado.
-- **EQ-06, EQ-07 y EQ-10:** implementar pagos con Culqi, notificaciones por WhatsApp con RabbitMQ y auditoría, y validarlos.
+- **EQ-06, EQ-07 y EQ-10:** implementar pagos con Mercado Pago, notificaciones por WhatsApp con RabbitMQ y auditoría, y validarlos.
 - **Cobertura de ramas** (69,6 % en backend y 64 % en frontend): subirla en los módulos de administración.
 
 ## 7. Cómo reproducir

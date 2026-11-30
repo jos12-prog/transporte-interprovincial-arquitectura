@@ -114,7 +114,7 @@ public sealed class PlatformAdministrationApiTests
         });
         Assert.Equal(HttpStatusCode.BadRequest, invalidModel.StatusCode);
 
-        var serviceDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime);
+        var serviceDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime).AddDays(1);
         var searchPath = $"/api/v1/trips/search?origin=Ayacucho&destination=Lima&date={serviceDate:yyyy-MM-dd}";
         using var warmCache = await client.GetAsync(searchPath);
         Assert.Equal(HttpStatusCode.OK, warmCache.StatusCode);

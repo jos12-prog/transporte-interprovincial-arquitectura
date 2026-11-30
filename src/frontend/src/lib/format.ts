@@ -16,3 +16,18 @@ export function formatLimaDate(value: string | Date): string {
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
   return `${part('day')} ${part('month').replace('.', '')} ${part('year')}`;
 }
+
+export function formatLimaDateTile(value: string | Date): { month: string; day: string; weekday: string } {
+  const date = value instanceof Date ? value : new Date(value);
+  const parts = new Intl.DateTimeFormat('es-PE', { weekday: 'short', day: '2-digit', month: 'short', timeZone: limaZone }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  return { month: part('month').replace('.', '').toUpperCase(), day: part('day'), weekday: part('weekday').replace('.', '') };
+}
+
+export function formatTripDuration(departure: string | Date, arrival: string | Date): string {
+  const timestamp = (value: string | Date) => value instanceof Date ? value.getTime() : Date.parse(value);
+  const totalMinutes = Math.max(0, Math.round((timestamp(arrival) - timestamp(departure)) / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes.toString().padStart(2, '0')} min`;
+}

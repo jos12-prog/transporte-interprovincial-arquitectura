@@ -112,7 +112,8 @@ public sealed class EfCounterSalesReadRepository(
         var passenger = await reservationsApi.GetCounterReservationSummaryAsync(sale.ReservationId, cancellationToken);
         var tickets = passenger?.Seats.Select(item => new CounterSaleTicketResult(item.ReservationSeatId, item.SeatNumber,
             item.TicketCode, "Issued", item.PassengerFirstNames, item.PassengerLastNames, item.PassengerDni, item.Floor)).ToArray() ?? [];
-        var result = new CounterSaleResult(sale.Id, sale.Code, sale.TripId, sale.AgencyId, sale.AgentUserId,
+        var result = new CounterSaleResult(sale.Id, sale.Code, sale.TripId, sale.AgencyId,
+            sale.AgentUserId ?? throw new InvalidOperationException("A counter sale must have an agent."),
             sale.UnitPrice, sale.SeatCount, sale.TotalAmount, sale.Currency, sale.Payment.Method,
             sale.Payment.AmountReceived, sale.Payment.Change, sale.Status.ToString(), sale.CreatedAtUtc, tickets);
         return new CounterSaleDetail(result, row is null ? [] : [row]);

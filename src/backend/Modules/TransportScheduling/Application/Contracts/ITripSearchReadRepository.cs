@@ -4,6 +4,8 @@ namespace TransportPlatform.Modules.TransportScheduling.Application.Contracts;
 
 public interface ITripSearchReadRepository
 {
+    Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
         TripSearchCriteria criteria,
         CancellationToken cancellationToken = default);

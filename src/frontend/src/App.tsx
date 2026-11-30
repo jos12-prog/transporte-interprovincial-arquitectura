@@ -11,6 +11,9 @@ import { RequireRole } from '@/auth/RequireRole';
 import { PlatformAdminPage } from '@/pages/admin/PlatformAdminPage';
 import { AgencyCatalogPage } from '@/pages/admin/AgencyCatalogPage';
 import { CounterSalePage, CounterSalesDashboardPage, CounterSalesOperationsPage } from '@/pages/agent/CounterSalesPages';
+import { PassengerDetailsPage, PassengerPurchaseCompletePage, PaymentPage } from '@/pages/PassengerCheckoutPages';
+import { PassengerTripsPage } from '@/pages/PassengerTripsPage';
+import { PassengerHelpPage } from '@/pages/PassengerHelpPage';
 
 export function AppRoutes() {
   return (
@@ -19,10 +22,17 @@ export function AppRoutes() {
       <Route path="/pasajero/login" element={<LoginPage />} />
       <Route path="/pasajero/registro" element={<RegisterPage />} />
       <Route path="/personal/login" element={<LoginPage staff />} />
+      <Route path="/ayuda" element={<PassengerLayout />}><Route index element={<PassengerHelpPage />} /></Route>
       <Route path="/pasajero" element={<PassengerLayout />}>
         <Route index element={<TripSearchPage />} />
         <Route path="resultados" element={<TripResultsPage />} />
-        <Route path="viajes/:tripId/asientos" element={<SeatSelectionPage />} />
+        <Route element={<RequireRole allowed={['passenger']} />}>
+          <Route path="viajes/:tripId/asientos" element={<SeatSelectionPage />} />
+          <Route path="reservas/:reservationId/pasajeros" element={<PassengerDetailsPage />} />
+          <Route path="reservas/:reservationId/pago" element={<PaymentPage />} />
+          <Route path="reservas/:reservationId/emitido" element={<PassengerPurchaseCompletePage />} />
+          <Route path="pasajes" element={<PassengerTripsPage />} />
+        </Route>
         <Route path="*" element={<RoleLanding title="Pasajero" />} />
       </Route>
       <Route element={<RequireRole allowed={['agent']} />}>

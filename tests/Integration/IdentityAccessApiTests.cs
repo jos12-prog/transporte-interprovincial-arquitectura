@@ -37,18 +37,28 @@ public sealed class IdentityAccessApiTests
             var dni = (RandomNumberGenerator.GetInt32(10_000_000, 99_999_999)).ToString();
             var registration = new
             {
-                fullName = "Pasajero de integración",
-                dni,
+                firstNames = "Pasajero de",
+                lastNames = "integración",
+                documentType = "Dni",
+                documentNumber = dni,
                 email = $"passenger-{unique}@example.test",
                 phoneNumber = "999111222",
-                password = "passenger-password"
+                password = "passenger-password",
+                termsAccepted = true,
+                whatsappConsent = false
             };
-            using var invalid = await client.PostAsJsonAsync("/api/v1/auth/register", new { registration.fullName, registration.email, registration.phoneNumber, registration.password, dni = "123" });
+            using var invalid = await client.PostAsJsonAsync("/api/v1/auth/register", new { registration.firstNames, registration.lastNames, registration.documentType, documentNumber = "123", registration.email, registration.phoneNumber, registration.password, termsAccepted = true });
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
             Assert.Equal("application/problem+json", invalid.Content.Headers.ContentType?.MediaType);
 
             using var registered = await client.PostAsJsonAsync("/api/v1/auth/register", registration);
             Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+            using var registeredJson = JsonDocument.Parse(await registered.Content.ReadAsStringAsync());
+            Assert.Equal("Pasajero de", registeredJson.RootElement.GetProperty("user").GetProperty("firstNames").GetString());
+            Assert.Equal("integración", registeredJson.RootElement.GetProperty("user").GetProperty("lastNames").GetString());
+            Assert.Equal("Dni", registeredJson.RootElement.GetProperty("user").GetProperty("documentType").GetString());
+            Assert.Equal(dni, registeredJson.RootElement.GetProperty("user").GetProperty("documentNumber").GetString());
+            Assert.Equal("999111222", registeredJson.RootElement.GetProperty("user").GetProperty("phoneNumber").GetString());
             using var duplicate = await client.PostAsJsonAsync("/api/v1/auth/register", registration);
             Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
 
@@ -60,11 +70,17 @@ public sealed class IdentityAccessApiTests
             using var passengerLoginJson = JsonDocument.Parse(await passengerLogin.Content.ReadAsStringAsync());
             var passengerToken = passengerLoginJson.RootElement.GetProperty("accessToken").GetString()!;
             Assert.Equal("passenger", passengerLoginJson.RootElement.GetProperty("user").GetProperty("role").GetString());
+            Assert.Equal("Pasajero de integración", passengerLoginJson.RootElement.GetProperty("user").GetProperty("fullName").GetString());
+            Assert.Equal(dni, passengerLoginJson.RootElement.GetProperty("user").GetProperty("documentNumber").GetString());
             client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", passengerToken);
             using var me = await client.GetAsync("/api/v1/auth/me");
             Assert.Equal(HttpStatusCode.OK, me.StatusCode);
             using var meJson = JsonDocument.Parse(await me.Content.ReadAsStringAsync());
             Assert.Equal("passenger", meJson.RootElement.GetProperty("role").GetString());
+            Assert.Equal("Pasajero de integración", meJson.RootElement.GetProperty("fullName").GetString());
+            Assert.Equal("Pasajero de", meJson.RootElement.GetProperty("firstNames").GetString());
+            Assert.Equal(dni, meJson.RootElement.GetProperty("documentNumber").GetString());
+            Assert.Equal("999111222", meJson.RootElement.GetProperty("phoneNumber").GetString());
             using var passengerAgencies = await client.GetAsync("/api/v1/staff/agencies");
             Assert.Equal(HttpStatusCode.Forbidden, passengerAgencies.StatusCode);
             client.DefaultRequestHeaders.Authorization = null;

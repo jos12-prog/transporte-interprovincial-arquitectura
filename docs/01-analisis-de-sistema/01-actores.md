@@ -158,12 +158,12 @@ Las integraciones externas no se consideran actores humanos. Son servicios con l
 
 | ID | Integración | Propósito | Interacción |
 |---|---|---|---|
-| EXT01 | Culqi | Procesamiento de pagos electrónicos. | Solicitud de pago, confirmación y recepción de eventos mediante webhook. |
+| EXT01 | Mercado Pago | Procesamiento de pagos electrónicos con tarjeta. | Solicitud de pago, confirmación y recepción de eventos mediante webhook. |
 | EXT02 | WhatsApp Business Cloud API | Envío de notificaciones a pasajeros y usuarios autorizados. | Confirmaciones, recordatorios, cambios y alertas. |
 
-### EXT01 — Culqi
+### EXT01 — Mercado Pago
 
-La plataforma utilizará Culqi como pasarela de pago para procesar las operaciones de pago electrónico.
+La plataforma utilizará Mercado Pago (Checkout API vía Orders API) como pasarela de pago para procesar las operaciones de pago electrónico con tarjeta. En el proyecto académico se usan solo credenciales de prueba.
 
 El sistema no considerará una reserva como pagada únicamente porque el usuario complete el proceso de pago en la interfaz. La confirmación deberá realizarse mediante la respuesta correspondiente del proveedor y sus mecanismos de notificación.
 

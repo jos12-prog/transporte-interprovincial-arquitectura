@@ -48,7 +48,7 @@ public sealed class ReservationRepositoryTests
         Assert.Equal(TripSeatStatus.Available, afterConflict.Status);
         Assert.False(await db.Reservations.AsNoTracking().AnyAsync(reservation => reservation.Id == conflictingGroup.Id));
 
-        Assert.True(await repository.CancelHoldAsync(firstReservation.Id,
+        Assert.True(await repository.CancelHoldAsync(firstReservation.Id, firstReservation.PassengerUserId!.Value,
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("first-token"))), now.AddMinutes(1)));
         var releasedSeat = await db.TripSeats.AsNoTracking().SingleAsync(seat => seat.Id == seatIds[0]);
         Assert.Equal(TripSeatStatus.Available, releasedSeat.Status);
@@ -107,5 +107,5 @@ public sealed class ReservationRepositoryTests
         string tokenHash,
         Guid[] tripSeatIds,
         DateTimeOffset now) =>
-        Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId, tripId, tokenHash, tripSeatIds, now);
+        Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId, tripId, Guid.NewGuid(), tokenHash, tripSeatIds, now);
 }

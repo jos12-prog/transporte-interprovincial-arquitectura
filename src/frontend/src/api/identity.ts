@@ -5,6 +5,11 @@ export interface AuthUser {
   role: TechnicalRole;
   fullName?: string;
   email?: string;
+  firstNames?: string;
+  lastNames?: string;
+  documentType?: 'Dni' | 'Ce' | 'Passport' | null;
+  documentNumber?: string | null;
+  phoneNumber?: string;
 }
 
 export interface AuthSession {
@@ -31,12 +36,16 @@ export function login(identifier: string, password: string): Promise<AuthSession
 }
 
 export function registerPassenger(input: {
-  fullName: string;
-  dni: string;
+  firstNames: string;
+  lastNames: string;
+  documentType: 'Dni' | 'Ce' | 'Passport';
+  documentNumber: string;
   email: string;
   phoneNumber: string;
   password: string;
-}): Promise<{ userId: string }> {
+  termsAccepted: boolean;
+  whatsappConsent: boolean;
+}): Promise<{ userId: string; user: { id: string; fullName: string; firstNames: string; lastNames: string; email: string; role: TechnicalRole; documentType: 'Dni' | 'Ce' | 'Passport' | null; documentNumber: string | null; phoneNumber: string } }> {
   return request('/auth/register', input);
 }
 

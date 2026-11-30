@@ -26,6 +26,26 @@ public sealed class IdentityAccessApplicationTests
     }
 
     [Fact]
+    public async Task RegistrationRequiresTermsAndStoresSeparatePassengerProfileAndDocumentType()
+    {
+        var repository = new FakeUsers();
+        var useCase = new RegisterPassengerUseCase(repository, new FakeHasher());
+        var command = new RegisterPassengerCommand("Ana Lucía Quispe", "CE123456", "ana@example.test", "987654321",
+            "Strongpass1!", "Ana Lucía", "Quispe", "Ce", TermsAccepted: true);
+
+        var result = await useCase.ExecuteAsync(command);
+        Assert.True(result.Succeeded);
+        var user = Assert.Single(repository.Added);
+        Assert.Equal("Ana Lucía", user.FirstNames);
+        Assert.Equal("Quispe", user.LastNames);
+        Assert.Equal("Ce", user.DocumentType);
+        Assert.Equal("CE123456", user.NormalizedDni);
+
+        var withoutTerms = await useCase.ExecuteAsync(command with { Email = "another@example.test", TermsAccepted = false });
+        Assert.Equal(IdentityFailure.InvalidInput, withoutTerms.Failure);
+    }
+
+    [Fact]
     public async Task LoginNormalizesEmailAndDniIdentifiersBeforeLookingUpUser()
     {
         var user = CreateUser(IdentityRoles.Passenger);

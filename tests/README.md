@@ -1,5 +1,11 @@
-# Pruebas .NET y cobertura
+# Pruebas de pagos
 
-Los proyectos xUnit están en `Unit`, `Architecture` e `Integration`. Se puede generar Cobertura con `dotnet test --collect:"XPlat Code Coverage"`; ReportGenerator produce el informe HTML a partir de esos archivos Cobertura.
+En Development y CI el proveedor es `Fake`; usa `tkn_test_approve`, `tkn_test_decline` o `tkn_test_error`. No se envía información financiera real.
 
-El manifiesto local `.config/dotnet-tools.json` instala ReportGenerator. Desde la raíz, ejecutar `dotnet tool restore` y después `dotnet tool run reportgenerator -reports:"tests/**/TestResults/**/coverage.cobertura.xml" -targetdir:"artifacts/coverage/backend" -reporttypes:Html`.
+## Sandbox Mercado Pago
+
+Configura las credenciales únicamente en `.env` local o en el gestor de secretos del entorno: `PAYMENTS_PROVIDER=MercadoPago`, `MERCADOPAGO_PUBLIC_KEY`, `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET`. Para webhook desde un entorno local, configura el túnel HTTPS indicado en el panel de Mercado Pago y apunta sus notificaciones a `/api/v1/payments/mercadopago/webhook`. No copies credenciales ni datos de tarjeta a archivos versionados, Postman, logs o capturas.
+
+La pantalla carga MercadoPago.js v2 solo durante el pago y monta el Card Payment Brick; RutaAndina recibe únicamente el token y metadatos necesarios, nunca PAN, CVV ni vencimiento. Utiliza las tarjetas de prueba vigentes de la documentación oficial de Mercado Pago y vuelve a `PAYMENTS_PROVIDER=Fake` después de la prueba.
+
+En Postman, define `mercadoPagoWebhookSecret` como variable de entorno para firmar los webhooks del proveedor Fake local. La colección no contiene el secreto. Las pruebas automatizadas de integración cubren el proveedor Fake; las credenciales reales se reservan para la verificación manual.

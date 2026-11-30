@@ -9,4 +9,5 @@ public sealed record TripSearchCriteria(
     TimeOnly? DepartureFrom = null,
     TimeOnly? DepartureTo = null,
     decimal? MinimumPrice = null,
-    decimal? MaximumPrice = null);
+    decimal? MaximumPrice = null,
+    DateTimeOffset? DeparturesAfterUtc = null);

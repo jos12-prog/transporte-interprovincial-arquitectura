@@ -122,6 +122,7 @@ jobs:
             echo "JWT_SIGNING_PRIVATE_KEY_PATH=/run/jwt-keys/private.pem"
             echo "JWT_SIGNING_PUBLIC_KEY_PATH=/run/jwt-keys/public.pem"
             echo "LOGIN_ATTEMPT_HMAC_KEY=$(openssl rand -hex 32)"
+            echo "MERCADOPAGO_WEBHOOK_SECRET=$(openssl rand -hex 32)"
             echo "IDENTITY_SEED_SUPER_ADMIN_PASSWORD=$(openssl rand -hex 20)"
             echo "IDENTITY_SEED_AGENCY_ADMIN_PASSWORD=$(openssl rand -hex 20)"
             echo "IDENTITY_SEED_AGENT_PASSWORD=CI-agent-password-2026"
@@ -189,7 +190,7 @@ jobs:
       - name: Run Sprint 2 Postman collection with Newman
         env:
           IDENTITY_SEED_AGENT_PASSWORD: CI-agent-password-2026
-        run: npx --yes newman run tests/postman/RutaAndina-Sprint2.postman_collection.json --env-var "passengerPassword=$POSTMAN_PASSENGER_PASSWORD" --env-var "agentPassword=$IDENTITY_SEED_AGENT_PASSWORD" --env-var "agencyAdminPassword=$IDENTITY_SEED_AGENCY_ADMIN_PASSWORD" --env-var "superAdminPassword=$IDENTITY_SEED_SUPER_ADMIN_PASSWORD" --reporters cli,json --reporter-json-export docs/evidencias/postman-sprint2.json
+        run: npx --yes newman run tests/postman/RutaAndina-Sprint2.postman_collection.json --env-var "passengerPassword=$POSTMAN_PASSENGER_PASSWORD" --env-var "agentPassword=$IDENTITY_SEED_AGENT_PASSWORD" --env-var "agencyAdminPassword=$IDENTITY_SEED_AGENCY_ADMIN_PASSWORD" --env-var "superAdminPassword=$IDENTITY_SEED_SUPER_ADMIN_PASSWORD" --env-var "mercadoPagoWebhookSecret=$MERCADOPAGO_WEBHOOK_SECRET" --reporters cli,json --reporter-json-export docs/evidencias/postman-sprint2.json
 
       - name: Upload Postman report
         if: always()
@@ -198,6 +199,22 @@ jobs:
           name: postman-sprint2
           path: docs/evidencias/postman-sprint2.json
           if-no-files-found: warn
+
+      # Newman ends by exhausting the per-IP login limit (step 23 expects 429); k6 logs in during setup.
+      - name: Restart API before k6
+        run: docker compose restart api
+
+      - name: Wait for API before k6
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://localhost:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1

@@ -21,10 +21,10 @@ const sampleTrip: TripSearchResult = {
   availableSeats: 21,
 };
 
-function renderRoutes(path: string) {
+function renderRoutes(path: string, initialSession: import('@/api/identity').AuthSession | null = null) {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
-      <AuthProvider><AppRoutes /></AuthProvider>
+      <AuthProvider initialSession={initialSession}><AppRoutes /></AuthProvider>
     </MemoryRouter>,
   );
 }
@@ -83,6 +83,15 @@ describe('passenger trip search screens', () => {
 
     expect(await screen.findByRole('heading', { name: 'No encontramos salidas para esta ruta' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nueva búsqueda' })).toHaveAttribute('href', '/pasajero');
+  });
+
+  it('shows the passenger greeting, next confirmed trip, and updated payment trust copy', async () => {
+    mockApiResponse([{ reservationId: 'r-1', tripId: 'trip-1', status: 'Confirmed', createdAtUtc: '2026-11-22T10:00:00Z', expiresAtUtc: null, departureAtUtc: '2099-12-01T15:00:00Z', origin: 'Ayacucho', destination: 'Huanta', vehicleName: 'Toyota Avanza', vehicleModelName: 'Avanza', tickets: [] }]);
+    renderRoutes('/pasajero', { accessToken: 'passenger-token', expiresAtUtc: '2099-12-02T00:00:00Z', user: { id: 'p-1', role: 'passenger', fullName: 'Ana Quispe', email: 'ana@example.test' } });
+    expect(await screen.findByText('Hola, Ana')).toBeInTheDocument();
+    expect(await screen.findByText('Tu próximo viaje')).toBeInTheDocument();
+    expect(screen.getByText('Paga con tarjeta de forma segura con Mercado Pago')).toBeInTheDocument();
+    expect(screen.getByText('Con código QR, listo para descargar')).toBeInTheDocument();
   });
 
   it('shows a retryable error when the API request fails', async () => {

@@ -9,7 +9,8 @@ namespace TransportPlatform.Modules.QueriesReports.Application.UseCases;
 public sealed class SearchTripsUseCase(
     ITransportSchedulingApi transportSchedulingApi,
     ICompaniesAgenciesApi companiesAgenciesApi,
-    ITripSearchCache tripSearchCache) : ISearchTripsUseCase
+    ITripSearchCache tripSearchCache,
+    TimeProvider timeProvider) : ISearchTripsUseCase
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(60);
 
@@ -32,7 +33,9 @@ public sealed class SearchTripsUseCase(
             var cached = await tripSearchCache.GetAsync(cacheKey, cancellationToken);
             if (cached is not null)
             {
-                return new TripSearchExecutionResult(cached, CacheHit: true);
+                return new TripSearchExecutionResult(cached
+                    .Where(trip => trip.DepartureAtUtc > timeProvider.GetUtcNow())
+                    .ToArray(), CacheHit: true);
             }
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
@@ -49,7 +52,8 @@ public sealed class SearchTripsUseCase(
             normalizedRequest.DepartureFrom,
             normalizedRequest.DepartureTo,
             normalizedRequest.MinimumPrice,
-            normalizedRequest.MaximumPrice);
+            normalizedRequest.MaximumPrice,
+            timeProvider.GetUtcNow());
 
         var trips = await transportSchedulingApi.SearchTripsAsync(criteria, cancellationToken);
         if (trips.Count == 0)
@@ -92,8 +96,9 @@ public sealed class SearchTripsUseCase(
                 trip.AvailableSeats,
                 trip.VehicleDisplayName);
         }).ToArray();
-        await TryCacheAsync(cacheKey, results, cancellationToken);
-        return new TripSearchExecutionResult(results, CacheHit: false);
+        var upcomingResults = results.Where(trip => trip.DepartureAtUtc > timeProvider.GetUtcNow()).ToArray();
+        await TryCacheAsync(cacheKey, upcomingResults, cancellationToken);
+        return new TripSearchExecutionResult(upcomingResults, CacheHit: false);
     }
 
     private async Task TryCacheAsync(

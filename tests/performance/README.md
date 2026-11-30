@@ -40,7 +40,9 @@ El smoke test solicita `GET /health` una vez y falla si la API no devuelve HTTP 
 
 ## Concurrencia de retención EQ-02
 
-Con Docker Compose levantado y saludable, k6 encuentra un viaje para la fecha local de Lima, consulta su mapa público y toma el primer asiento libre. A continuación, 50 VUs envían una solicitud cada uno para retener ese mismo asiento. El escenario exige exactamente una respuesta 200, 49 respuestas 409 y cero respuestas inesperadas. El VU ganador libera el hold después de dar tiempo a que concluyan las solicitudes competidoras.
+Con Docker Compose levantado y saludable, k6 encuentra un viaje para la fecha local de Lima, consulta su mapa autenticado y toma el primer asiento libre. A continuación, 50 VUs envían una solicitud cada uno para retener ese mismo asiento. El escenario exige exactamente una respuesta 200, 49 respuestas 409 y cero respuestas inesperadas. El VU ganador libera el hold después de dar tiempo a que concluyan las solicitudes competidoras.
+
+En `setup()`, k6 registra y autentica un pasajero `[Prueba]` temporal si no se definen credenciales; también acepta `PASSENGER_EMAIL` y `PASSENGER_PASSWORD` de una cuenta pasajero existente. La búsqueda es pública; el mapa, la creación del hold y su liberación usan el Bearer del pasajero.
 
 ```powershell
 docker compose up --build -d

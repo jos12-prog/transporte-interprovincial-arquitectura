@@ -7,5 +7,6 @@ public sealed class GetCurrentUserUseCase
 {
     public CurrentUser Execute(User user) => new(user.Id, user.FullName, user.NormalizedEmail, user.Role,
         user.AgencyAssignments.Select(a => a.CompanyId).Distinct().SingleOrDefault(),
-        user.AgencyAssignments.Select(a => a.AgencyId).Distinct().ToArray());
+        user.AgencyAssignments.Select(a => a.AgencyId).Distinct().ToArray(), user.FirstNames, user.LastNames,
+        user.DocumentType, user.NormalizedDni, user.PhoneNumber);
 }

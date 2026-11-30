@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SeatSelectionPage } from '@/pages/SeatSelectionPage';
 import type { TripSeatMap } from '@/api/reservations';
+import { AuthProvider } from '@/auth/AuthContext';
 
 const seatMap: TripSeatMap = {
   tripId: 'trip-1',
@@ -19,16 +20,21 @@ function response(body: unknown, ok = true, status = 200) {
 
 function renderSeatPage() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/pasajero/viajes/trip-1/asientos']}>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[{ pathname: '/pasajero/viajes/trip-1/asientos', search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', state: { search: '?origin=Ayacucho&destination=Lima&date=2026-11-30', trip: { tripId: 'trip-1', companyId: 'c1', companyName: 'Andes Express', agencyId: 'a1', agencyName: 'Terminal Huamanga', agencyCity: 'Ayacucho', origin: 'Ayacucho', destination: 'Lima', departureAtUtc: '2026-11-30T10:00:00Z', arrivalAtUtc: '2026-11-30T19:00:00Z', vehicleModelName: 'Avanza', vehicleDisplayName: 'Toyota Avanza', price: 80, currency: 'PEN', availableSeats: 3 } } }]}>
+      <AuthProvider initialSession={{ accessToken: 'test-passenger-token', expiresAtUtc: '2026-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}>
       <Routes>
         <Route path="/pasajero/viajes/:tripId/asientos" element={<SeatSelectionPage />} />
+        <Route path="/pasajero/reservas/:reservationId/pasajeros" element={<h1>Datos de pasajeros</h1>} />
       </Routes>
+      </AuthProvider>
     </MemoryRouter>,
   );
 }
 
 describe('seat selection page', () => {
   beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
     Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: jest.fn() });
   });
 
@@ -41,8 +47,17 @@ describe('seat selection page', () => {
 
     expect(await screen.findByRole('button', { name: 'Asiento 1, Libre' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Asiento 3, Pendiente de pago' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Asiento 4, Ocupado' })).toBeDisabled();
+    expect(screen.getByText('Disponibilidad en tiempo real')).toBeInTheDocument();
+    expect(screen.getByText(/Ayacucho 05:00 → Lima 14:00 · Andes Express · Toyota Avanza/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Actualizar mapa/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Tócalo para elegirlo')).toBeInTheDocument();
+    expect(screen.getByText('Asientos que estás comprando')).toBeInTheDocument();
+    expect(screen.getByText(/Alguien lo está pagando/)).toBeInTheDocument();
+    expect(screen.getByText('Ya pagado, no disponible')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Los asientos 3 están pendientes de pago');
     expect(screen.getByRole('region', { name: 'Piso 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Piso 2/ }));
+    expect(screen.getByRole('button', { name: 'Asiento 4, Ocupado' })).toBeDisabled();
     expect(screen.getByRole('region', { name: 'Piso 2' })).toBeInTheDocument();
   });
 
@@ -57,13 +72,15 @@ describe('seat selection page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Asiento 2, Libre' }));
     expect(screen.getByText('2 asientos seleccionados')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retener asientos · 10 min' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Continuar →' })[0]);
 
-    expect(await screen.findByText('Asientos retenidos · Pendiente de pago')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Datos de pasajeros' })).toBeInTheDocument();
     const holdCall = fetchMock.mock.calls[1];
     expect(holdCall[0]).toBe('/api/v1/reservations/holds');
     expect(JSON.parse(holdCall[1].body as string)).toEqual({ tripId: 'trip-1', tripSeatIds: ['seat-1', 'seat-2'] });
-    expect(screen.getByRole('status')).toHaveTextContent('10:00');
+    expect(holdCall[1].headers.Authorization).toBe('Bearer test-passenger-token');
+    expect(sessionStorage.getItem('ra.hold.hold-1')).toBe('opaque-token');
+    expect(localStorage.getItem('ra.hold.hold-1')).toBeNull();
   });
 
   it('limits selection to ten seats', async () => {
@@ -93,28 +110,23 @@ describe('seat selection page', () => {
       .mockResolvedValueOnce(response(seatMap));
     renderSeatPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Retener asientos · 10 min' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Continuar →' })[0]);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Uno de los asientos ya no está libre.');
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('releases a hold using X-Hold-Token and accepts the empty 204 response', async () => {
+  it('creates the hold only on continue and navigates to passenger details', async () => {
     const fetchMock = global.fetch as jest.Mock;
     fetchMock.mockResolvedValueOnce(response(seatMap))
       .mockResolvedValueOnce(response({ reservationId: 'hold-1', holdToken: 'opaque-token', expiresAtUtc: '2099-11-23T12:10:00Z' }))
-      .mockResolvedValueOnce(response(seatMap))
-      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => { throw new Error('204 has no body'); } })
       .mockResolvedValueOnce(response(seatMap));
     renderSeatPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Retener asientos · 10 min' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Liberar asientos' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Continuar →' })[0]);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
-    const releaseCall = fetchMock.mock.calls[3];
-    expect(releaseCall[0]).toBe('/api/v1/reservations/holds/hold-1');
-    expect(releaseCall[1].headers).toEqual({ Accept: 'application/json', 'X-Hold-Token': 'opaque-token' });
-    expect(await screen.findByRole('button', { name: 'Retener asientos · 10 min' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('heading', { name: 'Datos de pasajeros' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/reservations/holds');
   });
 });

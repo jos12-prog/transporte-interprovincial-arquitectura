@@ -42,7 +42,7 @@
 
 ## Nombres canónicos
 
-- `IPaymentGateway` → `CulqiPaymentAdapter`; `INotificationGateway` → `WhatsAppNotificationAdapter`.
+- `IPaymentGateway` → `MercadoPagoPaymentAdapter` (y `FakePaymentGateway` solo en desarrollo y CI); `INotificationGateway` → `WhatsAppNotificationAdapter`.
 
 - `IReservationRepository` → `ReservationRepository`; `ISeatAvailabilityService`; `ICancellationPolicy`.
 
@@ -62,7 +62,7 @@
 
 - Venta en ventanilla: directo a CONFIRMED con pago presencial registrado.
 
-- Pagos Culqi idempotentes por `charge_id` único; el webhook se verifica con HMAC.
+- Pagos Mercado Pago idempotentes por los identificadores del proveedor (order y pago); el webhook se verifica con HMAC (`x-signature`) y luego se consulta la order a Mercado Pago, con límites de tasa, tamaño y tiempo.
 
 - Notificaciones solo por Transactional Outbox + RabbitMQ; nunca llamadas síncronas a WhatsApp en un caso de uso transaccional.
 

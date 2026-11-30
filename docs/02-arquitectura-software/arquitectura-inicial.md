@@ -4,7 +4,7 @@
 
 La Plataforma Integrada de Reservas y Gestión de Transporte Interprovincial se plantea bajo un **estilo de arquitectura en capas**, organizado como un **monolito modular** y aplicando principios de **Clean Architecture** para separar las responsabilidades de presentación, aplicación, dominio e infraestructura.
 
-La solución permitirá atender a los cuatro actores del sistema — pasajero, agente/vendedor, administrador de agencia y superadministrador — mediante una aplicación web responsive para navegador de escritorio o móvil. La arquitectura contempla desde la primera versión la concurrencia de reservas y ventas, el aislamiento de información entre empresas y agencias, los pagos electrónicos mediante Culqi, las notificaciones mediante WhatsApp Business Cloud API, el procesamiento asíncrono con Transactional Outbox y RabbitMQ, y el rendimiento de búsquedas y catálogos mediante Redis.
+La solución permitirá atender a los cuatro actores del sistema — pasajero, agente/vendedor, administrador de agencia y superadministrador — mediante una aplicación web responsive para navegador de escritorio o móvil. La arquitectura contempla desde la primera versión la concurrencia de reservas y ventas, el aislamiento de información entre empresas y agencias, los pagos electrónicos mediante Mercado Pago, las notificaciones mediante WhatsApp Business Cloud API, el procesamiento asíncrono con Transactional Outbox y RabbitMQ, y el rendimiento de búsquedas y catálogos mediante Redis.
 
 ### Figura 1. Arquitectura inicial de la solución
 
@@ -46,7 +46,7 @@ Los siguientes módulos comparten el mismo proceso backend en ASP.NET Core 8:
 | Empresas y Agencias | Gestión de empresas, agencias y asignaciones |
 | Transporte y Programación | Rutas, horarios, servicios, modelos de vehículos, vehículos, planos y asientos por viaje |
 | Reservas y Pasajes | Mapa de asientos numerados, reservas de varios asientos, estados, expiración y pasajes |
-| Ventas y Pagos | Ventas presenciales, pagos con Culqi y confirmaciones |
+| Ventas y Pagos | Ventas presenciales, pagos con Mercado Pago y confirmaciones |
 | Consultas y Reportes | Búsqueda de viajes, reportes y analítica |
 | Auditoría y Notificaciones | Trazabilidad, alertas y comunicaciones |
 
@@ -62,7 +62,7 @@ Los siguientes módulos comparten el mismo proceso backend en ASP.NET Core 8:
 
 | Servicio | Integración | Rol |
 |---|---|---|
-| **Culqi** | `IPaymentGateway` → `CulqiPaymentAdapter` | Culqi Checkout emite el token; el backend crea el cargo y reconcilia respuesta de servidor y webhook HMAC idempotentemente por `charge_id`. |
+| **Mercado Pago** | `IPaymentGateway` → `MercadoPagoPaymentAdapter` | El Card Payment Brick emite el token; el backend crea la order (`POST /v1/orders`), valida la firma HMAC del webhook y consulta la order (`GET /v1/orders/{id}`); procesamiento idempotente por los identificadores del proveedor. |
 | **WhatsApp Business Cloud API** | `INotificationGateway` → `WhatsAppNotificationAdapter` | Notificaciones asíncronas; las alertas de demanda requieren opt-in y más del 70 % de ocupación. |
 
 ---
@@ -85,8 +85,8 @@ Seleccionar uno o varios TripSeat y pasajeros
 Módulo de Reservas bloquea los asientos en PostgreSQL
    └── HELD solo en canal digital (10 minutos)
           ↓
-Culqi Checkout token → backend crea cargo → respuesta de servidor/webhook HMAC
-   ├── Primer resultado válido por charge_id: APPROVED → CONFIRMED → pasajes ISSUED
+Card Payment Brick token → backend crea order → webhook firmado HMAC → backend consulta la order
+   ├── Primer resultado válido por id de order/pago: APPROVED → CONFIRMED → pasajes ISSUED
    └── EXPIRED: aprobación tardía confirma si todos los asientos siguen libres;
                en otro caso, pago REFUNDED
           ↓
@@ -131,7 +131,7 @@ Outbox → RabbitMQ → WhatsApp Business Cloud API
 | **Control de concurrencia** | Las operaciones críticas bloquean TripSeat y usan restricciones únicas/transacciones. | ADR-07 |
 | **Procesamiento asíncrono** | Transactional Outbox y RabbitMQ despachan notificaciones sin bloquear operaciones críticas. | ADR-10, ADR-12 |
 | **Caché** | Redis con TTL de 60 segundos reduce consultas de búsquedas y catálogos. | ADR-09 |
-| **Integración desacoplada** | Culqi y WhatsApp se integran mediante contratos y adaptadores. | ADR-11, ADR-12 |
+| **Integración desacoplada** | Mercado Pago y WhatsApp se integran mediante contratos y adaptadores. | ADR-11, ADR-12 |
 | **Escalabilidad horizontal** | El backend es stateless y puede ejecutarse en múltiples instancias detrás de Nginx. | ADR-01, ADR-14 |
 | **Trazabilidad** | Las operaciones críticas se registran con usuario, empresa, agencia, operación y resultado. | ADR-13 |
 
@@ -146,5 +146,5 @@ Outbox → RabbitMQ → WhatsApp Business Cloud API
 | **PostgreSQL** | Proporciona las garantías transaccionales y de integridad que exigen las operaciones de reserva y pago. El control de concurrencia se apoya en sus capacidades nativas. |
 | **Redis desde la primera versión** | Permite atender búsquedas de viajes y catálogos durante periodos de alta demanda; los asientos exactos y reservas se consultan en PostgreSQL (RC12). |
 | **Transactional Outbox + RabbitMQ desde la primera versión** | Evita perder eventos de notificación y garantiza que una falla temporal de WhatsApp no afecte operaciones ya confirmadas (RC13). |
-| **Culqi mediante Adapter** | Permite cambiar de pasarela de pago en el futuro sin modificar las reglas de negocio del dominio. |
+| **Mercado Pago mediante Adapter** | Permite cambiar de pasarela de pago en el futuro sin modificar las reglas de negocio del dominio. |
 | **WhatsApp Business Cloud API** | Canal de comunicación de alto alcance en el contexto peruano, integrado de forma asíncrona para no bloquear operaciones principales. |

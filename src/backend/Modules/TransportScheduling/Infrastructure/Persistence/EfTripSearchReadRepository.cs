@@ -9,6 +9,22 @@ internal sealed class EfTripSearchReadRepository(TransportSchedulingDbContext db
 {
     private static readonly TimeSpan LimaOffset = TimeSpan.FromHours(-5);
 
+    public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
+        (from trip in dbContext.Trips.AsNoTracking()
+         join route in dbContext.Routes.AsNoTracking() on trip.RouteId equals route.Id
+         join vehicle in dbContext.Vehicles.AsNoTracking() on trip.VehicleId equals vehicle.Id
+         join model in dbContext.VehicleModels.AsNoTracking() on vehicle.VehicleModelId equals model.Id
+         where trip.Id == tripId
+         select new OnlineTripPaymentDetails(trip.Id, trip.CompanyId, trip.AgencyId,
+             trip.Price, trip.Currency, trip.Status == TripStatus.Scheduled,
+             string.IsNullOrEmpty(trip.OriginCitySnapshot) ? route.OriginCity : trip.OriginCitySnapshot,
+             string.IsNullOrEmpty(trip.DestinationCitySnapshot) ? route.DestinationCity : trip.DestinationCitySnapshot,
+             trip.DepartureAtUtc,
+             trip.ArrivalAtUtc,
+             string.IsNullOrEmpty(trip.VehicleDisplayNameSnapshot) ? vehicle.DisplayName : trip.VehicleDisplayNameSnapshot,
+             string.IsNullOrEmpty(trip.VehicleModelNameSnapshot) ? model.Name : trip.VehicleModelNameSnapshot))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
         TripSearchCriteria criteria,
         CancellationToken cancellationToken = default)
@@ -26,6 +42,7 @@ internal sealed class EfTripSearchReadRepository(TransportSchedulingDbContext db
                        && EF.Functions.ILike(route.DestinationCity, EscapeLikeLiteral(criteria.Destination), "\\")
                        && trip.Status == TripStatus.Scheduled && route.IsActive && vehicle.IsActive && model.IsActive
                        && trip.DepartureAtUtc >= fromUtc
+                       && (!criteria.DeparturesAfterUtc.HasValue || trip.DepartureAtUtc > criteria.DeparturesAfterUtc.Value)
                        && trip.DepartureAtUtc < untilUtc
                     select new { trip, route, vehicle, model };
 

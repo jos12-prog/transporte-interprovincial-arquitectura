@@ -25,7 +25,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
         try
         {
             if (tripGuard is not null && !await tripGuard.LockActiveTripAsync(reservation.TripId, transaction.GetDbTransaction(), cancellationToken))
-                throw new ReservationConflictException("A cancelled or unavailable trip cannot accept seat holds.");
+                throw new ReservationConflictException("El viaje ya partió o no está disponible.");
             var ids = reservation.Seats.Select(seat => seat.TripSeatId).Order().ToArray();
             var lockedSeats = await dbContext.TripSeats
                 .FromSqlInterpolated($"SELECT * FROM reservations.trip_seats WHERE id = ANY ({ids}) ORDER BY id FOR UPDATE")
@@ -65,8 +65,16 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
         }
     }
 
+    public Task<Reservation?> GetOwnedReservationForCheckoutAsync(Guid reservationId, Guid passengerUserId,
+        CancellationToken cancellationToken = default) =>
+        dbContext.Reservations.Include(item => item.Seats)
+            .SingleOrDefaultAsync(item => item.Id == reservationId && item.PassengerUserId == passengerUserId, cancellationToken);
+
+    public Task SaveCheckoutChangesAsync(CancellationToken cancellationToken = default) => dbContext.SaveChangesAsync(cancellationToken);
+
     public async Task<bool> CancelHoldAsync(
         Guid reservationId,
+        Guid passengerUserId,
         string holdTokenHash,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken = default)
@@ -86,7 +94,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
             var reservation = await dbContext.Reservations
                 .Include(item => item.Seats)
                 .SingleAsync(item => item.Id == reservationId, cancellationToken);
-            if (reservation.HoldTokenHash is not { } storedHoldTokenHash ||
+            if (reservation.PassengerUserId != passengerUserId || reservation.HoldTokenHash is not { } storedHoldTokenHash ||
                 !FixedTimeHashEquals(storedHoldTokenHash, holdTokenHash))
             {
                 await transaction.RollbackAsync(cancellationToken);
@@ -124,13 +132,24 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
         }
     }
 
-    public async Task<int> ExpireHoldsAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> GetExpiredHoldReservationIdsAsync(DateTimeOffset nowUtc,
+        CancellationToken cancellationToken = default) => await dbContext.Reservations.AsNoTracking()
+        .Where(reservation => reservation.Status == ReservationStatus.Held && reservation.ExpiresAtUtc <= nowUtc)
+        .Select(reservation => reservation.Id)
+        .ToArrayAsync(cancellationToken);
+
+    public Task<int> ExpireHoldsAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken = default) =>
+        ExpireHoldsAsync(nowUtc, [], cancellationToken);
+
+    public async Task<int> ExpireHoldsAsync(DateTimeOffset nowUtc,
+        IReadOnlyCollection<Guid> reservationsWithPendingPayment, CancellationToken cancellationToken = default)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var pendingIds = reservationsWithPendingPayment.Distinct().ToArray();
             var expired = await dbContext.Reservations
-                .FromSqlInterpolated($"SELECT * FROM reservations.reservations WHERE status = 'Held' AND expires_at_utc <= {nowUtc} ORDER BY expires_at_utc, id FOR UPDATE SKIP LOCKED")
+                .FromSqlInterpolated($"SELECT * FROM reservations.reservations WHERE status = 'Held' AND expires_at_utc <= {nowUtc} AND NOT (id = ANY ({pendingIds})) ORDER BY expires_at_utc, id FOR UPDATE SKIP LOCKED")
                 .ToListAsync(cancellationToken);
 
             foreach (var reservation in expired)

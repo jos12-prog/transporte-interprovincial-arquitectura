@@ -30,4 +30,24 @@ public sealed class CounterSalePdfTests
         Assert.Equal(3, Regex.Matches(content, @"/Type\s*/Page\b").Count);
         Assert.Contains("/Type /Pages", content, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void DigitalPdfHasOnePagePerTicketAndDoesNotExposeUnmaskedDocumentOrEmail()
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        ITicketPdfGenerator generator = new QuestTicketPdfGenerator();
+        var pdf = generator.Generate(new DigitalSalePdfData(
+            "RA-V000002", "Andes Express", "Ayacucho", "Huanta", "Toyota Avanza", "Avanza",
+            new DateTimeOffset(2026, 11, 27, 15, 0, 0, TimeSpan.Zero), "Terminal Huamanga",
+            [
+                new DigitalTicketPdfItem("RA-T000011", "Ana", "Pérez", "12345678", 1, 1, 40m),
+                new DigitalTicketPdfItem("RA-T000012", "Luis", "Díaz", "87654321", 2, 1, 40m)
+            ]));
+
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+        var content = Encoding.Latin1.GetString(pdf);
+        Assert.Equal(2, Regex.Matches(content, @"/Type\s*/Page\b").Count);
+        Assert.DoesNotContain("12345678", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("passenger@example.test", content, StringComparison.Ordinal);
+    }
 }

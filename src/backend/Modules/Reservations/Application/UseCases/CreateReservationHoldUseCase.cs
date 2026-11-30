@@ -9,9 +9,15 @@ public sealed class CreateReservationHoldUseCase(IReservationRepository reposito
 {
     public async Task<ReservationHoldResult> ExecuteAsync(
         CreateReservationHoldRequest request,
+        Guid passengerUserId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (passengerUserId == Guid.Empty)
+        {
+            throw new ReservationValidationException("An authenticated passenger is required.");
+        }
+
         if (request.TripId == Guid.Empty)
         {
             throw new ReservationValidationException("A trip identifier is required.");
@@ -47,7 +53,7 @@ public sealed class CreateReservationHoldUseCase(IReservationRepository reposito
         }
 
         var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId,
-            request.TripId, tokenHash, request.TripSeatIds, now);
+            request.TripId, passengerUserId, tokenHash, request.TripSeatIds, now);
 
         await repository.CreateHoldAsync(reservation, cancellationToken);
         return new ReservationHoldResult(reservation.Id, token,
