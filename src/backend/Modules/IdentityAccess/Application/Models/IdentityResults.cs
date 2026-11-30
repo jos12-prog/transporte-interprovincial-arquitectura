@@ -11,7 +11,9 @@ public sealed record IdentityResult<T>(T? Value, IdentityFailure? Failure = null
     public static IdentityResult<T> Failed(IdentityFailure failure, string? detail = null) => new(default, failure, detail);
 }
 
-public sealed record RegisterPassengerCommand(string FullName, string Dni, string Email, string PhoneNumber, string Password);
+public sealed record RegisterPassengerCommand(string FullName, string Dni, string Email, string PhoneNumber, string Password,
+    string? FirstNames = null, string? LastNames = null, string? DocumentType = null, bool TermsAccepted = true);
 public sealed record LoginCommand(string Identifier, string Password);
 public sealed record AccessToken(string Token, DateTimeOffset ExpiresAtUtc, User User);
-public sealed record CurrentUser(Guid Id, string FullName, string Email, string Role, Guid? CompanyId, IReadOnlyList<Guid> AgencyIds);
+public sealed record CurrentUser(Guid Id, string FullName, string Email, string Role, Guid? CompanyId, IReadOnlyList<Guid> AgencyIds,
+    string FirstNames = "", string LastNames = "", string? DocumentType = null, string? DocumentNumber = null, string PhoneNumber = "");

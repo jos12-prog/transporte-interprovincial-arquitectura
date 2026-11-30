@@ -99,14 +99,14 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 |---|---|
 | **Atributo de calidad** | Integridad y confiabilidad |
 | **Fuente del estímulo** | Pasajero que confirma el pago de una reserva. |
-| **Estímulo** | Culqi procesa una operación y devuelve una respuesta de aprobación, rechazo o error. |
+| **Estímulo** | Mercado Pago procesa una operación y devuelve una respuesta de aprobación, rechazo o error. |
 | **Artefacto** | Servicio de Pagos, Payment Adapter, módulo de Reservas y PostgreSQL. |
 | **Entorno** | Operación normal o escenario donde el proveedor externo presenta demora o error. |
 | **Respuesta esperada** | El sistema actualiza correctamente el estado del pago y de la reserva sin generar confirmaciones duplicadas. |
 | **Medida de la respuesta** | El **100 % de las operaciones** utilizadas en las pruebas deberán mantener una relación consistente entre pago, reserva y pasaje. Las notificaciones duplicadas del proveedor no deberán generar una segunda confirmación. |
 | **Verificación** | Simular aprobaciones, rechazos, errores y mensajes repetidos del proveedor y comprobar los estados finales. |
 | **Drivers relacionados** | DA03, DA09 |
-| **Estado** | Pendiente de validación con la integración real o simulada de Culqi. |
+| **Estado** | Validado con `FakePaymentGateway` en pruebas de integración, Jest API y Newman (aprobación, rechazo, error, webhook repetido y aprobación tardía con reembolso). Pendiente la prueba manual con credenciales de prueba de Mercado Pago. |
 
 ---
 

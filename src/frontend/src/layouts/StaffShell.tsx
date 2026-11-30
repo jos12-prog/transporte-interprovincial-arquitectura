@@ -74,6 +74,8 @@ export function StaffShell({ role }: StaffShellProps) {
   const [agencyStatus, setAgencyStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [agencyError, setAgencyError] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
+  const authNotice = (location.state as { notice?: unknown } | null)?.notice;
   const agencyButtonRef = useRef<HTMLButtonElement>(null);
   const agencyListRef = useRef<HTMLUListElement>(null);
   const isAgencyAdmin = session?.user.role === 'agency_admin';
@@ -247,6 +249,7 @@ export function StaffShell({ role }: StaffShellProps) {
           </button> : null}
         </header>
         <main className="mx-auto max-w-container px-page-gutter py-8">
+          {typeof authNotice === 'string' ? <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{authNotice}</p> : null}
           <Outlet context={{ agencyId, agencyName: selectedAgency?.agencyName, companyName: selectedAgency?.companyName }} />
         </main>
       </div>

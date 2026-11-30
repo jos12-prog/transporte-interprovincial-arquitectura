@@ -1,33 +1,83 @@
 {
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "hold winner returns HTTP 200": {
+                "fails": 0,
+                "name": "hold winner returns HTTP 200",
+                "path": "::hold winner returns HTTP 200",
+                "id": "dc3c94202217ea9a6cdce750014dda56",
+                "passes": 1
+            },
+            "contending hold returns HTTP 409": {
+                "path": "::contending hold returns HTTP 409",
+                "id": "caf263318e71b768b09c75968c2a6f40",
+                "passes": 49,
+                "fails": 0,
+                "name": "contending hold returns HTTP 409"
+            },
+            "winning hold cleanup returns HTTP 204": {
+                "path": "::winning hold cleanup returns HTTP 204",
+                "id": "f0f1e51a0aa84a58aae20dd19e7449ef",
+                "passes": 1,
+                "fails": 0,
+                "name": "winning hold cleanup returns HTTP 204"
+            }
+        }
+    },
     "metrics": {
+        "http_req_waiting": {
+            "avg": 58.25274545454543,
+            "min": 6.3781,
+            "med": 63.5407,
+            "max": 86.4986,
+            "p(90)": 80.47861999999999,
+            "p(95)": 82.73965
+        },
+        "http_req_failed": {
+            "passes": 1,
+            "fails": 54,
+            "value": 0.01818181818181818
+        },
         "http_req_duration{expected_response:true}": {
-            "p(90)": 31.893700000000003,
-            "p(95)": 32.7275,
-            "avg": 24.176267924528297,
-            "min": 3.5296,
-            "med": 24.31,
-            "max": 33.5662
+            "avg": 58.428709259259236,
+            "min": 6.3781,
+            "med": 64.39859999999999,
+            "max": 87.1464,
+            "p(90)": 80.77902,
+            "p(95)": 82.818525
         },
-        "http_req_receiving": {
-            "p(95)": 0,
-            "avg": 0.006967924528301887,
-            "min": 0,
-            "med": 0,
-            "max": 0.3693,
-            "p(90)": 0
-        },
-        "data_sent": {
-            "count": 14460,
-            "rate": 1438.3156690894791
-        },
-        "vus_max": {
-            "value": 50,
-            "min": 50,
-            "max": 50
+        "http_req_duration": {
+            "avg": 58.4918818181818,
+            "min": 6.3781,
+            "med": 64.222,
+            "max": 87.1464,
+            "p(90)": 80.76526,
+            "p(95)": 82.73965
         },
         "iterations": {
             "count": 50,
-            "rate": 4.973429007916595
+            "rate": 4.904505838176615
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "data_sent": {
+            "count": 53192,
+            "rate": 5217.60949088581
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
         },
         "seat_hold_unexpected": {
             "rate": 0,
@@ -36,131 +86,82 @@
                 "count==0": false
             }
         },
-        "data_received": {
-            "count": 22305,
-            "rate": 2218.646680431593
-        },
-        "iteration_duration": {
-            "min": 16.1357,
-            "med": 26.65065,
-            "max": 10031.7377,
-            "p(90)": 33.4473,
-            "p(95)": 33.971,
-            "avg": 226.03022199999998
-        },
-        "seat_hold_conflict": {
-            "count": 49,
-            "rate": 4.873960427758263,
-            "thresholds": {
-                "count==49": false
-            }
-        },
-        "http_req_tls_handshaking": {
-            "med": 0,
-            "max": 0,
-            "p(90)": 0,
-            "p(95)": 0,
-            "avg": 0,
-            "min": 0
-        },
-        "http_req_duration": {
-            "p(90)": 31.893700000000003,
-            "p(95)": 32.7275,
-            "avg": 24.176267924528297,
-            "min": 3.5296,
-            "med": 24.31,
-            "max": 33.5662
-        },
-        "http_req_waiting": {
-            "med": 24.31,
-            "max": 33.5662,
-            "p(90)": 31.893700000000003,
-            "p(95)": 32.7275,
-            "avg": 24.15148301886792,
-            "min": 3.5296
-        },
-        "seat_hold_success": {
-            "count": 1,
-            "rate": 0.09946858015833189,
-            "thresholds": {
-                "count==1": false
-            }
-        },
-        "http_req_sending": {
+        "http_req_blocked": {
+            "p(90)": 0.6813,
+            "p(95)": 1.2415,
+            "avg": 0.5256709090909092,
             "min": 0,
-            "med": 0,
-            "max": 0.5395,
-            "p(90)": 0,
-            "p(95)": 0,
-            "avg": 0.01781698113207547
+            "med": 0.5602,
+            "max": 6.7876
         },
         "http_req_connecting": {
-            "avg": 0.4027339622641512,
+            "avg": 0.3152254545454546,
             "min": 0,
-            "med": 0.5223,
-            "max": 1.0618,
-            "p(90)": 0.5395,
-            "p(95)": 0.7484199999999993
+            "med": 0,
+            "max": 1.2415,
+            "p(90)": 0.6813,
+            "p(95)": 0.8493599999999984
         },
-        "http_req_failed": {
-            "passes": 0,
-            "fails": 53,
-            "value": 0
-        },
-        "http_reqs": {
-            "count": 53,
-            "rate": 5.271834748391591
-        },
-        "http_req_blocked": {
-            "avg": 0.6349000000000005,
+        "http_req_sending": {
+            "max": 1.3291,
+            "p(90)": 0.6478,
+            "p(95)": 0.6578499999999999,
+            "avg": 0.11960909090909093,
             "min": 0,
-            "med": 0.5223,
-            "max": 7.312,
-            "p(90)": 1.0458,
-            "p(95)": 1.0618
+            "med": 0
         },
         "checks": {
             "passes": 51,
             "fails": 0,
             "value": 1
         },
-        "vus": {
-            "value": 1,
-            "min": 1,
-            "max": 1
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "http_req_receiving": {
+            "p(95)": 0.6068299999999995,
+            "avg": 0.1195272727272727,
+            "min": 0,
+            "med": 0,
+            "max": 1.6064,
+            "p(90)": 0.5274
+        },
+        "data_received": {
+            "count": 27630,
+            "rate": 2710.2299261763974
+        },
+        "seat_hold_conflict": {
+            "count": 49,
+            "rate": 4.8064157214130825,
+            "thresholds": {
+                "count==49": false
+            }
+        },
+        "iteration_duration": {
+            "avg": 262.092864,
+            "min": 30.9673,
+            "med": 67.2876,
+            "max": 10041.6502,
+            "p(90)": 81.96071,
+            "p(95)": 85.08924999999999
+        },
+        "seat_hold_success": {
+            "count": 1,
+            "rate": 0.0980901167635323,
+            "thresholds": {
+                "count==1": false
+            }
+        },
+        "http_reqs": {
+            "rate": 5.3949564219942765,
+            "count": 55
         }
     },
     "setup_data": {
-        "tripId": "acb4325a-5e35-111d-5a7a-340331c2fe10",
-        "tripSeatId": "de231772-6144-28e8-9515-9afbd7662f1a"
-    },
-    "root_group": {
-        "id": "d41d8cd98f00b204e9800998ecf8427e",
-        "groups": {},
-        "checks": {
-            "hold winner returns HTTP 200": {
-                "name": "hold winner returns HTTP 200",
-                "path": "::hold winner returns HTTP 200",
-                "id": "dc3c94202217ea9a6cdce750014dda56",
-                "passes": 1,
-                "fails": 0
-            },
-            "contending hold returns HTTP 409": {
-                "id": "caf263318e71b768b09c75968c2a6f40",
-                "passes": 49,
-                "fails": 0,
-                "name": "contending hold returns HTTP 409",
-                "path": "::contending hold returns HTTP 409"
-            },
-            "winning hold cleanup returns HTTP 204": {
-                "fails": 0,
-                "name": "winning hold cleanup returns HTTP 204",
-                "path": "::winning hold cleanup returns HTTP 204",
-                "id": "f0f1e51a0aa84a58aae20dd19e7449ef",
-                "passes": 1
-            }
-        },
-        "name": "",
-        "path": ""
+        "accessToken": "***REDACTED***",
+        "tripId": "8470891e-aec1-bfb6-879d-2b72a1d23c34",
+        "tripSeatId": "6d33ed0f-2d23-31a4-75af-6a428564bcdc"
     }
 }

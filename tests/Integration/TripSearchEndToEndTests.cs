@@ -40,7 +40,7 @@ public sealed class TripSearchEndToEndTests
         using var factory = new IntegrationWebApplicationFactory(configuration);
         using var client = factory.CreateClient();
 
-        var serviceDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime);
+        var serviceDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime).AddDays(1);
         var basePath = $"/api/v1/trips/search?origin=Ayacucho&destination=Lima&date={serviceDate:yyyy-MM-dd}";
         var localOffset = TimeSpan.FromHours(-5);
         var serviceStart = new DateTimeOffset(serviceDate.ToDateTime(TimeOnly.MinValue), localOffset).ToUniversalTime();
@@ -52,6 +52,8 @@ public sealed class TripSearchEndToEndTests
                                  join model in scheduling.VehicleModels.AsNoTracking() on vehicle.VehicleModelId equals model.Id
                                  where trip.OriginCitySnapshot == "Ayacucho"
                                        && trip.DestinationCitySnapshot == "Lima"
+                                       && trip.Status == TransportPlatform.Modules.TransportScheduling.Domain.Entities.TripStatus.Scheduled
+                                       && trip.DepartureAtUtc > DateTimeOffset.UtcNow
                                        && trip.DepartureAtUtc >= serviceStart
                                        && trip.DepartureAtUtc < serviceEnd
                                  select new { trip.Id, model.Capacity }).ToArrayAsync();
@@ -60,6 +62,7 @@ public sealed class TripSearchEndToEndTests
         Assert.Equal("MISS", Assert.Single(missResponse.Headers.GetValues("X-Cache")));
         var initialTrips = await missResponse.Content.ReadFromJsonAsync<TripSearchResult[]>();
         Assert.NotNull(initialTrips);
+        Assert.All(initialTrips, trip => Assert.True(trip.DepartureAtUtc > DateTimeOffset.UtcNow));
         Assert.Equal(seededTrips.Length, initialTrips.Length);
         Assert.Equal(seededTrips.Select(trip => trip.Id).OrderBy(id => id), initialTrips.Select(trip => trip.TripId).OrderBy(id => id));
         foreach (var result in initialTrips)

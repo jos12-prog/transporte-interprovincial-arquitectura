@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using System.Security.Claims;
 using TransportPlatform.Modules.Reservations.Application.Contracts;
 using TransportPlatform.Modules.Reservations.Application.UseCases;
 using TransportPlatform.Modules.Reservations.Domain.Enums;
@@ -50,16 +51,19 @@ public static class ReservationsEndpoints
             .WithSummary("Obtiene el mapa público de asientos de un viaje.")
             .Produces<SeatMapResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(policy => policy.RequireRole("passenger", "agent", "agency_admin"));
 
         group.MapPost("/reservations/holds", async (
                 CreateReservationHoldRequest request,
                 CreateReservationHoldUseCase useCase,
+                HttpContext httpContext,
                 CancellationToken cancellationToken) =>
             {
                 try
                 {
-                    return (IResult)Results.Ok(await useCase.ExecuteAsync(request, cancellationToken));
+                    var userId = GetUserId(httpContext.User);
+                    return (IResult)Results.Ok(await useCase.ExecuteAsync(request, userId, cancellationToken));
                 }
                 catch (ReservationValidationException exception)
                 {
@@ -79,17 +83,19 @@ public static class ReservationsEndpoints
             .Produces<ReservationHoldResult>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(policy => policy.RequireRole("passenger"));
 
         group.MapDelete("/reservations/holds/{id:guid}", async (
                 Guid id,
                 [FromHeader(Name = "X-Hold-Token")] string? holdToken,
                 ReleaseReservationHoldUseCase useCase,
+                HttpContext httpContext,
                 CancellationToken cancellationToken) =>
             {
                 try
                 {
-                    await useCase.ExecuteAsync(id, holdToken, cancellationToken);
+                    await useCase.ExecuteAsync(id, GetUserId(httpContext.User), holdToken, cancellationToken);
                     return (IResult)Results.NoContent();
                 }
                 catch (ReservationNotFoundException exception)
@@ -106,13 +112,65 @@ public static class ReservationsEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(policy => policy.RequireRole("passenger"));
+
+        group.MapPut("/reservations/{id:guid}/passengers", async (
+                Guid id,
+                UpdateReservationCheckoutRequest request,
+                UpdateReservationCheckoutUseCase useCase,
+                HttpContext httpContext,
+                CancellationToken cancellationToken) =>
+            {
+                try
+                {
+                    await useCase.ExecuteAsync(id, GetUserId(httpContext.User), request, cancellationToken);
+                    return (IResult)Results.NoContent();
+                }
+                catch (ReservationValidationException exception)
+                {
+                    return Problem(StatusCodes.Status400BadRequest, "Datos de pasajeros inválidos", exception.Message);
+                }
+                catch (ReservationNotFoundException exception)
+                {
+                    return Problem(StatusCodes.Status404NotFound, "Reserva no encontrada", exception.Message);
+                }
+                catch (ReservationConflictException exception)
+                {
+                    return Problem(StatusCodes.Status409Conflict, "La retención ya no está activa", exception.Message);
+                }
+            })
+            .WithName("UpdateReservationPassengers")
+            .WithSummary("Guarda los datos privados de pasajeros en un hold propio.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(policy => policy.RequireRole("passenger"));
 
         return endpoints;
     }
 
     private static IResult Problem(int statusCode, string title, string detail) =>
-        Results.Problem(statusCode: statusCode, title: title, detail: detail);
+        new TracedProblemResult(statusCode, title, detail);
+
+    private sealed class TracedProblemResult(int statusCode, string title, string detail) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext) =>
+            Results.Problem(
+                    statusCode: statusCode,
+                    title: title,
+                    detail: detail,
+                    extensions: new Dictionary<string, object?> { ["traceId"] = httpContext.TraceIdentifier })
+                .ExecuteAsync(httpContext);
+    }
+
+    private static Guid GetUserId(ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub"), out var userId)
+            ? userId
+            : Guid.Empty;
 }
 
 public sealed record SeatMapResponse(Guid TripId, IReadOnlyList<SeatMapSeatResponse> Seats, string VehicleDisplayName = "");

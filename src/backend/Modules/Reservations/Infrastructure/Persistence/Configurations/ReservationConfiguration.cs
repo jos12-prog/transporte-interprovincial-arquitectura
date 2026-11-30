@@ -14,6 +14,10 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         builder.Property(reservation => reservation.CompanyId).HasColumnName("company_id").IsRequired();
         builder.Property(reservation => reservation.AgencyId).HasColumnName("agency_id").IsRequired();
         builder.Property(reservation => reservation.TripId).HasColumnName("trip_id").IsRequired();
+        builder.Property(reservation => reservation.PassengerUserId).HasColumnName("passenger_user_id");
+        builder.Property(reservation => reservation.ContactPhone).HasColumnName("contact_phone").HasMaxLength(9);
+        builder.Property(reservation => reservation.ContactEmail).HasColumnName("contact_email").HasMaxLength(254);
+        builder.Property(reservation => reservation.WhatsappConsentAtUtc).HasColumnName("whatsapp_consent_at_utc");
         builder.Property(reservation => reservation.Channel).HasColumnName("channel").HasConversion<string>().HasMaxLength(16).HasDefaultValue(TransportPlatform.Modules.Reservations.Domain.Enums.ReservationChannel.Digital).IsRequired();
         builder.Property(reservation => reservation.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(reservation => reservation.HoldTokenHash).HasColumnName("hold_token_hash").HasMaxLength(128);
@@ -23,5 +27,6 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         builder.Navigation(reservation => reservation.Seats).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasIndex(reservation => new { reservation.CompanyId, reservation.AgencyId, reservation.TripId });
         builder.HasIndex(reservation => new { reservation.Status, reservation.ExpiresAtUtc });
+        builder.HasIndex(reservation => new { reservation.PassengerUserId, reservation.Status, reservation.CreatedAtUtc });
     }
 }

@@ -17,7 +17,10 @@ public sealed class IdentityAccessDbContext(DbContextOptions<IdentityAccessDbCon
         users.ToTable("users");
         users.HasKey(user => user.Id);
         users.Property(user => user.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
-        users.Property(user => user.NormalizedDni).HasColumnName("normalized_dni").HasMaxLength(8);
+        users.Property(user => user.FirstNames).HasColumnName("first_names").HasMaxLength(100).IsRequired();
+        users.Property(user => user.LastNames).HasColumnName("last_names").HasMaxLength(100).IsRequired();
+        users.Property(user => user.DocumentType).HasColumnName("document_type").HasMaxLength(16);
+        users.Property(user => user.NormalizedDni).HasColumnName("normalized_dni").HasMaxLength(32);
         users.Property(user => user.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(320).IsRequired();
         users.Property(user => user.PhoneNumber).HasColumnName("phone_number").HasMaxLength(32).IsRequired();
         users.Property(user => user.PasswordHash).HasColumnName("password_hash").HasMaxLength(1024).IsRequired();

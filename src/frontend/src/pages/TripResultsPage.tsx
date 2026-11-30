@@ -17,7 +17,7 @@ function readCriteria(params: URLSearchParams): TripSearchCriteria {
   };
 }
 
-function TripCard({ trip }: { trip: TripSearchResult }) {
+function TripCard({ trip, search }: { trip: TripSearchResult; search: string }) {
   const initials = trip.companyName.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
 
   return (
@@ -61,7 +61,7 @@ function TripCard({ trip }: { trip: TripSearchResult }) {
           <p className="font-display text-2xl font-extrabold tabular-nums text-neutral-900">{formatPrice(trip.price, trip.currency)}</p>
           <p className="text-xs text-neutral-600">por pasajero</p>
         </div>
-        <Link to={`/pasajero/viajes/${encodeURIComponent(trip.tripId)}/asientos`} className="inline-flex h-10 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
+        <Link to={`/pasajero/viajes/${encodeURIComponent(trip.tripId)}/asientos`} state={{ trip, search }} className="inline-flex h-10 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
           Elegir asientos
         </Link>
       </div>
@@ -242,7 +242,7 @@ export function TripResultsPage() {
               <Link to="/pasajero" className="mt-5 inline-flex h-11 items-center gap-2 rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">Nueva búsqueda</Link>
             </div>
           )}
-          {!loading && !error && sortedTrips.map(trip => <TripCard key={trip.tripId} trip={trip} />)}
+          {!loading && !error && sortedTrips.map(trip => <TripCard key={trip.tripId} trip={trip} search={`?${searchParams.toString()}`} />)}
           {!loading && !error && trips.length > 0 && <p className="px-1 text-xs text-neutral-600">La cantidad de asientos libres es informativa y puede cambiar.</p>}
         </section>
       </div>

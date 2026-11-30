@@ -129,7 +129,7 @@ Estas decisiones podrán revisarse cuando las mediciones de rendimiento o las ne
 | RG05 | La autorización debe considerar el rol y el contexto de empresa y agencia. |
 | RG06 | La asignación de asientos numerados debe protegerse mediante transacciones y control de concurrencia. |
 | RG07 | Las confirmaciones de pago deben verificarse y procesarse de manera idempotente. |
-| RG08 | Las confirmaciones de pago se reconcilian de forma idempotente por `charge_id`. |
+| RG08 | Las confirmaciones de pago se reconcilian de forma idempotente por los identificadores del proveedor (order y pago). |
 
 ## 6. Verificación de los principios
 

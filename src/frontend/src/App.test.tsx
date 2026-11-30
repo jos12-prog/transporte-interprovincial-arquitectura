@@ -62,6 +62,11 @@ describe('role routes and layouts', () => {
     expect(screen.getByRole('form', { name: 'Buscar viajes' })).toBeInTheDocument();
   });
 
+  it('sends an anonymous passenger trying to open the seat map to passenger login', () => {
+    renderRoute('/pasajero/viajes/trip-1/asientos');
+    expect(screen.getByRole('heading', { level: 2, name: 'Inicia sesión' })).toBeInTheDocument();
+  });
+
   it('renders passenger navigation and the account menu trigger', () => {
     renderRoute('/pasajero');
     expect(screen.getByRole('navigation', { name: 'Navegación de pasajero' })).toBeInTheDocument();
@@ -70,7 +75,7 @@ describe('role routes and layouts', () => {
 
   it('opens the passenger account menu and closes the in-memory session', async () => {
     renderRoute('/pasajero', 'passenger');
-    fireEvent.click(screen.getByRole('button', { name: 'Pasajero' }));
+    fireEvent.click(screen.getByRole('button', { name: /mi cuenta/i }));
     expect(await screen.findByRole('menuitem', { name: 'Cerrar sesión' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Inicia sesión' })).toBeInTheDocument();

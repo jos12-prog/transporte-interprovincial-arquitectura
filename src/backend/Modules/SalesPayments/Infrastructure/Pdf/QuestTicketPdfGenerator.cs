@@ -3,11 +3,21 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using TransportPlatform.Modules.SalesPayments.Application.Contracts;
+using TransportPlatform.Modules.SalesPayments.Application.Formatting;
 
 namespace TransportPlatform.Modules.SalesPayments.Infrastructure.Pdf;
 
 public sealed class QuestTicketPdfGenerator : ITicketPdfGenerator
 {
+    public byte[] GenerateQrSvg(string ticketCode)
+    {
+        if (string.IsNullOrWhiteSpace(ticketCode)) throw new ArgumentException("Ticket code is required.", nameof(ticketCode));
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(ticketCode, QRCodeGenerator.ECCLevel.Q);
+        var svg = new SvgQRCode(data).GetGraphic(5);
+        return System.Text.Encoding.UTF8.GetBytes(svg);
+    }
+
     public byte[] Generate(CounterSalePdfData data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -49,6 +59,46 @@ public sealed class QuestTicketPdfGenerator : ITicketPdfGenerator
         }).GeneratePdf();
     }
 
+    public byte[] Generate(DigitalSalePdfData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Tickets.Count == 0)
+            throw new ArgumentException("At least one issued ticket is required.", nameof(data));
+
+        return Document.Create(document =>
+        {
+            foreach (var ticket in data.Tickets)
+            {
+                var qrCode = CreateQr(ticket.Code);
+                document.Page(page =>
+                {
+                    page.Size(PageSizes.A5);
+                    page.Margin(26);
+                    page.DefaultTextStyle(style => style.FontFamily("Lato").FontSize(10).FontColor(Colors.Grey.Darken4));
+                    page.Content().Column(column =>
+                    {
+                        column.Spacing(12);
+                        column.Item().Text(data.CompanyName).FontSize(18).Bold().FontColor(Colors.Green.Darken3);
+                        column.Item().Text($"Pasaje {ticket.Code}").FontSize(14).Bold();
+                        column.Item().Text($"Compra {data.SaleCode}").FontColor(Colors.Grey.Darken1);
+                        column.Item().LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
+                        column.Item().Text($"Ruta: {data.Origin} → {data.Destination}").Bold();
+                        column.Item().Text($"Vehículo: {VehicleDisplayNameFormatter.Format(data.VehicleName, data.VehicleModelName)}");
+                        column.Item().Text($"Salida: {FormatLima(data.DepartureAtUtc)} (hora de Lima)");
+                        column.Item().Text($"Terminal de embarque: {data.TerminalName}");
+                        column.Item().Text($"Asiento {ticket.SeatNumber} · Piso {ticket.Floor}");
+                        column.Item().Text($"Pasajero: {ticket.PassengerFirstNames} {ticket.PassengerLastNames}");
+                        if (!string.IsNullOrWhiteSpace(ticket.DocumentNumber))
+                            column.Item().Text($"Documento: {MaskDocument(ticket.DocumentNumber)}");
+                        column.Item().Text($"Importe: S/ {ticket.Amount:0.00} · Tarjeta").Bold();
+                        column.Item().AlignCenter().Width(112).Height(112).Image(qrCode).FitArea();
+                        column.Item().AlignCenter().Text(ticket.Code).FontSize(9).FontColor(Colors.Grey.Darken1);
+                    });
+                });
+            }
+        }).GeneratePdf();
+    }
+
     private static byte[] CreateQr(string ticketCode)
     {
         using var generator = new QRCodeGenerator();
@@ -62,8 +112,17 @@ public sealed class QuestTicketPdfGenerator : ITicketPdfGenerator
         TransportPlatform.Modules.SalesPayments.Domain.Enums.PaymentMethod.Cash => "Efectivo",
         TransportPlatform.Modules.SalesPayments.Domain.Enums.PaymentMethod.YapePlin => "Yape/Plin",
         TransportPlatform.Modules.SalesPayments.Domain.Enums.PaymentMethod.Pos => "Tarjeta POS",
+        TransportPlatform.Modules.SalesPayments.Domain.Enums.PaymentMethod.Card => "Tarjeta",
         _ => method.ToString()
     };
+
+    private static string MaskDocument(string document)
+    {
+        var normalized = document.Trim();
+        if (normalized.Length == 0) return string.Empty;
+        var visibleDigits = Math.Min(4, normalized.Length);
+        return new string('•', normalized.Length - visibleDigits) + normalized[^visibleDigits..];
+    }
 
     private static string FormatLima(DateTimeOffset instant)
     {

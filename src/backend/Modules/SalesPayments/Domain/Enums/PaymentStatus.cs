@@ -2,5 +2,9 @@ namespace TransportPlatform.Modules.SalesPayments.Domain.Enums;
 
 public enum PaymentStatus
 {
-    Approved = 0
+    Pending = 0,
+    Approved = 1,
+    Rejected = 2,
+    Error = 3,
+    Refunded = 4
 }

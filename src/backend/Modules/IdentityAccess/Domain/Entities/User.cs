@@ -9,7 +9,8 @@ public sealed class User
     private User() { }
 
     public User(Guid id, string fullName, string? normalizedDni, string normalizedEmail,
-        string phoneNumber, string passwordHash, string role)
+        string phoneNumber, string passwordHash, string role, string? firstNames = null,
+        string? lastNames = null, string? documentType = null)
     {
         if (id == Guid.Empty) throw new ArgumentException("User id is required.", nameof(id));
         if (string.IsNullOrWhiteSpace(fullName)) throw new ArgumentException("Name is required.", nameof(fullName));
@@ -22,6 +23,10 @@ public sealed class User
 
         Id = id;
         FullName = fullName.Trim();
+        var nameParts = FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        FirstNames = string.IsNullOrWhiteSpace(firstNames) ? nameParts.FirstOrDefault() ?? FullName : firstNames.Trim();
+        LastNames = string.IsNullOrWhiteSpace(lastNames) ? string.Join(' ', nameParts.Skip(1)) : lastNames.Trim();
+        DocumentType = string.IsNullOrWhiteSpace(documentType) ? null : documentType.Trim();
         NormalizedDni = string.IsNullOrWhiteSpace(normalizedDni) ? null : normalizedDni.Trim();
         NormalizedEmail = normalizedEmail.Trim();
         PhoneNumber = phoneNumber.Trim();
@@ -31,6 +36,9 @@ public sealed class User
 
     public Guid Id { get; private set; }
     public string FullName { get; private set; } = string.Empty;
+    public string FirstNames { get; private set; } = string.Empty;
+    public string LastNames { get; private set; } = string.Empty;
+    public string? DocumentType { get; private set; }
     public string? NormalizedDni { get; private set; }
     public string NormalizedEmail { get; private set; } = string.Empty;
     public string PhoneNumber { get; private set; } = string.Empty;

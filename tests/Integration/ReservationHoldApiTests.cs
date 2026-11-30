@@ -22,10 +22,91 @@ namespace TransportPlatform.Integration.Tests;
 public sealed class ReservationHoldApiTests
 {
     [Fact]
+    public async Task MercadoPagoWebhookAllowsThirtyRequestsAndReturnsProblemDetailsWithRetryAfterOnTheThirtyFirst()
+    {
+        await using var environment = await ReservationTestEnvironment.StartAsync();
+        for (var attempt = 1; attempt <= 30; attempt++)
+        {
+            using var accepted = await environment.Client.PostAsJsonAsync("/api/v1/payments/mercadopago/webhook",
+                new { data = new { id = $"pay_unknown_{attempt}" } });
+            Assert.Equal(HttpStatusCode.Unauthorized, accepted.StatusCode);
+        }
+
+        using var limited = await environment.Client.PostAsJsonAsync("/api/v1/payments/mercadopago/webhook",
+            new { data = new { id = "pay_unknown_31" } });
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("application/problem+json", limited.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(await limited.Content.ReadAsStringAsync());
+        Assert.Equal((int)HttpStatusCode.TooManyRequests, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("title").GetString()));
+        Assert.True(int.TryParse(limited.Headers.RetryAfter?.Delta?.TotalSeconds.ToString("0") ??
+            limited.Headers.RetryAfter?.ToString(), out var retryAfter));
+        Assert.True(retryAfter > 0);
+    }
+
+    [Fact]
+    public async Task MercadoPagoWebhookRejectsInvalidHmacAndAcceptsSignedNotification()
+    {
+        await using var environment = await ReservationTestEnvironment.StartAsync();
+        const string secret = "integration-mercadopago-webhook-secret";
+        const string paymentId = "payment-not-associated";
+        const string requestId = "mp-request-integration";
+        const string timestamp = "1730000000";
+        using var invalid = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payments/mercadopago/webhook")
+        { Content = JsonContent.Create(new { data = new { id = paymentId } }) };
+        invalid.Headers.Add("x-request-id", requestId);
+        invalid.Headers.Add("x-signature", $"ts={timestamp},v1=00");
+        using var rejected = await environment.Client.SendAsync(invalid);
+        await AssertProblemDetailsAsync(rejected, HttpStatusCode.Unauthorized);
+
+        var manifest = $"id:{paymentId};request-id:{requestId};ts:{timestamp};";
+        var digest = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(manifest))).ToLowerInvariant();
+        using var valid = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payments/mercadopago/webhook")
+        { Content = JsonContent.Create(new { data = new { id = paymentId } }) };
+        valid.Headers.Add("x-request-id", requestId);
+        valid.Headers.Add("x-signature", $"ts={timestamp},v1={digest}");
+        using var accepted = await environment.Client.SendAsync(valid);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        using var result = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync());
+        Assert.Equal("Pending", result.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task PublicMapAndHoldEndpointsReturnExpectedContractsAndStatuses()
     {
         await using var environment = await ReservationTestEnvironment.StartAsync();
         var trip = await environment.FindSeedTripAsync();
+        using (var anonymousMap = await environment.Client.GetAsync($"/api/v1/trips/{trip.TripId}/seats"))
+            await AssertProblemDetailsAsync(anonymousMap, HttpStatusCode.Unauthorized);
+        using (var anonymousHold = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new { tripId = trip.TripId, tripSeatIds = Array.Empty<Guid>() }))
+            await AssertProblemDetailsAsync(anonymousHold, HttpStatusCode.Unauthorized);
+        using (var anonymousPayment = await environment.Client.PostAsJsonAsync($"/api/v1/reservations/{Guid.NewGuid()}/payments", new { clientRequestId = Guid.NewGuid(), token = "fake-approved" }))
+            await AssertProblemDetailsAsync(anonymousPayment, HttpStatusCode.Unauthorized);
+        using (var anonymousReservations = await environment.Client.GetAsync("/api/v1/me/reservations"))
+            await AssertProblemDetailsAsync(anonymousReservations, HttpStatusCode.Unauthorized);
+        using (var anonymousTicketPdf = await environment.Client.GetAsync("/api/v1/me/tickets/RA-T000001/pdf"))
+            await AssertProblemDetailsAsync(anonymousTicketPdf, HttpStatusCode.Unauthorized);
+        using (var checkoutConfig = await environment.Client.GetAsync("/api/v1/payments/config"))
+        {
+            Assert.Equal(HttpStatusCode.OK, checkoutConfig.StatusCode);
+            var configJson = JsonDocument.Parse(await checkoutConfig.Content.ReadAsStringAsync());
+            Assert.Equal("PEN", configJson.RootElement.GetProperty("currency").GetString());
+            Assert.DoesNotContain("secret", configJson.RootElement.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        }
+        await environment.AuthenticatePassengerAsync();
+        var passengerToken = environment.Client.DefaultRequestHeaders.Authorization!.Parameter!;
+        await environment.AuthenticateAgentAsync();
+        using (var agentMap = await environment.Client.GetAsync($"/api/v1/trips/{trip.TripId}/seats"))
+            Assert.Equal(HttpStatusCode.OK, agentMap.StatusCode);
+        using (var forbiddenPayment = await environment.Client.PostAsJsonAsync($"/api/v1/reservations/{Guid.NewGuid()}/payments", new { clientRequestId = Guid.NewGuid(), token = "fake-approved" }))
+            await AssertProblemDetailsAsync(forbiddenPayment, HttpStatusCode.Forbidden);
+        using (var forbiddenHold = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new
+        {
+            tripId = trip.TripId,
+            tripSeatIds = Array.Empty<Guid>()
+        }))
+            await AssertProblemDetailsAsync(forbiddenHold, HttpStatusCode.Forbidden);
+        environment.SetBearerToken(passengerToken);
         var mapResponse = await environment.Client.GetAsync($"/api/v1/trips/{trip.TripId}/seats");
         Assert.Equal(HttpStatusCode.OK, mapResponse.StatusCode);
         var mapJson = JsonDocument.Parse(await mapResponse.Content.ReadAsStringAsync());
@@ -46,6 +127,16 @@ public sealed class ReservationHoldApiTests
         Assert.NotNull(hold);
         Assert.NotEmpty(hold.HoldToken);
         Assert.Equal(DateTimeOffset.UtcNow.AddMinutes(10).Date, hold.ExpiresAtUtc.Date);
+
+        await environment.AuthenticatePassengerAsync();
+        using (var foreignRelease = new HttpRequestMessage(HttpMethod.Delete,
+                   $"/api/v1/reservations/holds/{hold.ReservationId}"))
+        {
+            foreignRelease.Headers.Add("X-Hold-Token", hold.HoldToken);
+            using var foreignReleaseResponse = await environment.Client.SendAsync(foreignRelease);
+            await AssertProblemDetailsAsync(foreignReleaseResponse, HttpStatusCode.NotFound);
+        }
+        environment.SetBearerToken(passengerToken);
 
         using var elevenSeatResponse = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new
         {
@@ -83,6 +174,10 @@ public sealed class ReservationHoldApiTests
         using var swagger = JsonDocument.Parse(await swaggerResponse.Content.ReadAsStringAsync());
         var paths = swagger.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/trips/{tripId}/seats", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/payments/config", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/payments/mercadopago/webhook", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/me/reservations", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/me/tickets/{code}/pdf", out _));
         var deleteOperation = paths.GetProperty("/api/v1/reservations/holds/{id}").GetProperty("delete");
         Assert.True(deleteOperation.GetProperty("responses").TryGetProperty("204", out _));
     }
@@ -91,6 +186,7 @@ public sealed class ReservationHoldApiTests
     public async Task FiftyParallelHoldsForSameSeatProduceOneSuccessAndFortyNineConflicts()
     {
         await using var environment = await ReservationTestEnvironment.StartAsync();
+        await environment.AuthenticatePassengerAsync();
         var trip = await environment.FindSeedTripAsync();
         var mapResponse = await environment.Client.GetAsync($"/api/v1/trips/{trip.TripId}/seats");
         mapResponse.EnsureSuccessStatusCode();
@@ -129,6 +225,7 @@ public sealed class ReservationHoldApiTests
     public async Task ExpirationWorkerReleasesExpiredSeat()
     {
         await using var environment = await ReservationTestEnvironment.StartAsync();
+        await environment.AuthenticatePassengerAsync();
         var trip = await environment.FindSeedTripAsync();
         var seatId = await environment.FindAvailableTripSeatAsync(trip.TripId);
         await environment.InsertExpiredHoldAsync(trip, seatId);
@@ -146,6 +243,16 @@ public sealed class ReservationHoldApiTests
     private sealed record TripSeatMapResponse(Guid TripId, SeatResponse[] Seats);
     private sealed record SeatResponse(Guid TripSeatId, string Status);
     private sealed record SeedTrip(Guid TripId, Guid CompanyId, Guid AgencyId, int SeatCapacity);
+
+    private static async Task AssertProblemDetailsAsync(HttpResponseMessage response, HttpStatusCode expectedStatus)
+    {
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal((int)expectedStatus, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("title").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("traceId").GetString()));
+    }
 
     private sealed class ReservationTestEnvironment : IAsyncDisposable
     {
@@ -177,7 +284,8 @@ public sealed class ReservationHoldApiTests
                 ["REDIS_HOST"] = redis.Hostname,
                 ["REDIS_PORT"] = redis.GetMappedPublicPort(6379).ToString(),
                 ["RABBITMQ_HOST"] = "127.0.0.1",
-                ["RABBITMQ_PORT"] = "1"
+                ["RABBITMQ_PORT"] = "1",
+                ["MERCADOPAGO_WEBHOOK_SECRET"] = "integration-mercadopago-webhook-secret"
             };
             var factory = new IntegrationWebApplicationFactory(settings);
             _ = factory.Server;
@@ -186,7 +294,7 @@ public sealed class ReservationHoldApiTests
 
         public async Task<SeedTrip> FindSeedTripAsync()
         {
-            var date = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime);
+            var date = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime).AddDays(1);
             Guid andesExpressId;
             await using (var scope = Factory.Services.CreateAsyncScope())
             {
@@ -210,6 +318,44 @@ public sealed class ReservationHoldApiTests
                                       select model.Capacity).SingleAsync();
             return new SeedTrip(trip.TripId, trip.CompanyId, trip.AgencyId, seatCapacity);
         }
+
+        public async Task AuthenticatePassengerAsync()
+        {
+            var unique = Guid.NewGuid().ToString("N");
+            var registration = new
+            {
+                firstNames = "Pasajero de reserva",
+                lastNames = "Integration",
+                documentType = "Dni",
+                documentNumber = RandomNumberGenerator.GetInt32(10_000_000, 99_999_999).ToString(),
+                email = $"reservation-{unique}@example.test",
+                phoneNumber = "999111222",
+                password = "Integration-passenger-password",
+                termsAccepted = true,
+                whatsappConsent = false
+            };
+            using var registered = await Client.PostAsJsonAsync("/api/v1/auth/register", registration);
+            Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+            using var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = registration.email, password = registration.password });
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            using var payload = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+            SetBearerToken(payload.RootElement.GetProperty("accessToken").GetString()!);
+        }
+
+        public async Task AuthenticateAgentAsync()
+        {
+            using var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new
+            {
+                identifier = "agente@andesexpress.test",
+                password = "Integration-agent-password"
+            });
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            using var payload = JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+            SetBearerToken(payload.RootElement.GetProperty("accessToken").GetString()!);
+        }
+
+        public void SetBearerToken(string token) => Client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
         public async Task<int> CountActiveReservationsAsync()
         {
@@ -239,7 +385,7 @@ public sealed class ReservationHoldApiTests
             await using var scope = Factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ReservationsDbContext>();
             var now = DateTimeOffset.UtcNow.AddMinutes(-11);
-            var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), trip.CompanyId, trip.AgencyId, trip.TripId,
+            var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), trip.CompanyId, trip.AgencyId, trip.TripId, Guid.NewGuid(),
                 Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("test-token"))), [seatId], now);
             var seat = await db.TripSeats.SingleAsync(item => item.Id == seatId);
             seat.Hold();

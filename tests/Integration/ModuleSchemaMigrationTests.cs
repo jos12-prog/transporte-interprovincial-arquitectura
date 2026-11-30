@@ -60,6 +60,27 @@ public sealed class ModuleSchemaMigrationTests
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "sales"));
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "payments"));
         Assert.Equal(1, await CountTableAsync(salesPayments, "sales_payments", "outbox_messages"));
+        Assert.Equal(4, await CountColumnsAsync(reservations, "reservations", "reservations",
+            "passenger_user_id", "contact_email", "contact_phone", "whatsapp_consent_at_utc"));
+        Assert.Equal(2, await CountColumnsAsync(reservations, "reservations", "reservation_seats",
+            "document_type", "document_number"));
+        Assert.Equal(9, await CountColumnsAsync(salesPayments, "sales_payments", "payments",
+            "reservation_id", "passenger_user_id", "client_request_id", "provider_order_id", "provider_payment_id", "created_at_utc",
+            "approved_at_utc", "refunded_at_utc", "user_message"));
+        Assert.Equal(2, await CountColumnsAsync(salesPayments, "sales_payments", "sales",
+            "passenger_user_id", "channel"));
+        const string onlinePaymentIndexes = """
+            SELECT COUNT(*)::int AS "Value"
+            FROM pg_indexes
+            WHERE (schemaname = 'sales_payments' AND indexname IN (
+                    'UX_payments_provider_order_id',
+                    'UX_payments_provider_payment_id',
+                    'UX_payments_passenger_reservation_request',
+                    'UX_payments_pending_reservation'))
+               OR (schemaname = 'reservations'
+                    AND indexname = 'IX_reservations_passenger_user_id_status_created_at_utc')
+            """;
+        Assert.Equal(5, await salesPayments.Database.SqlQueryRaw<int>(onlinePaymentIndexes).SingleAsync());
         const string requiredBtreeIndexes = """
             SELECT COUNT(*)::int AS "Value"
             FROM pg_indexes
@@ -106,6 +127,18 @@ public sealed class ModuleSchemaMigrationTests
     {
         var sql = $"SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables " +
                   $"WHERE table_schema = '{schema}' AND table_name = '{table}'";
+        return context.Database.SqlQueryRaw<int>(sql).SingleAsync();
+    }
+
+    private static Task<int> CountColumnsAsync(
+        DbContext context,
+        string schema,
+        string table,
+        params string[] columns)
+    {
+        var columnList = string.Join(", ", columns.Select(column => $"'{column}'"));
+        var sql = $"SELECT COUNT(*)::int AS \"Value\" FROM information_schema.columns " +
+                  $"WHERE table_schema = '{schema}' AND table_name = '{table}' AND column_name IN ({columnList})";
         return context.Database.SqlQueryRaw<int>(sql).SingleAsync();
     }
 }

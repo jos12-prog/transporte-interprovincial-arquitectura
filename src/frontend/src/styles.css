@@ -16,6 +16,15 @@ body {
   margin: 0;
 }
 
+.auth-dark-input:-webkit-autofill,
+.auth-dark-input:-webkit-autofill:hover,
+.auth-dark-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f2f7f5;
+  -webkit-box-shadow: 0 0 0 48px #12302b inset;
+  caret-color: #f2f7f5;
+  transition: background-color 9999s ease-out 0s;
+}
+
 button,
 a {
   -webkit-tap-highlight-color: transparent;

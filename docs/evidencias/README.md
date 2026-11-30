@@ -158,3 +158,51 @@ Integration, Jest API, Newman y descarga del PDF se ejecutaron contra el entorno
 | [6. Pruebas End to End](../criterios-evaluacion.md#6-pruebas-end-to-end) | Jest frontend **80/80**; Jest API **14/14**; Newman **104/104 aserciones** sin fallos. |
 | [7. Interfaz y UX](../criterios-evaluacion.md#7-interfaz-y-ux) | Capturas 19–24: PDF, panel de ventanilla, venta, cobro, emisión y operaciones. |
 
+## add-online-payment
+
+Pago online con tarjeta mediante Mercado Pago (Checkout API vía Orders API y Card Payment Brick). Culqi se descartó porque rechazó la cuenta de integración por falta de RUC (ver ADR-11).
+
+### Estado de verificación (29/11/2026 22:16 Lima, tras la fidelidad final 9.x; Docker local con `PAYMENTS_PROVIDER=Fake`)
+
+- Unit: **171/171**; Architecture: **2/2**.
+- Integration con Testcontainers: **33/33** (compra, aprobación coordinada, rollback ante conflicto, aprobación tardía con reembolso, webhook con firma válida e inválida, migraciones y autorización del mapa y holds).
+- Jest frontend: **114/114** en 19 suites, cobertura de líneas **84,66 %**.
+- Jest API: **17/17** con `--runInBand` (las suites en paralelo agotan el límite de 30 logins/min por IP). Las búsquedas de prueba usan la fecha de mañana, porque las salidas de hoy que ya partieron se excluyen.
+- Newman: **87 solicitudes y 126/126 aserciones** sin fallos ([postman-sprint2.json](postman-sprint2.json), con contraseñas ocultas).
+- k6 EQ-02 con login passenger: 50 usuarios sobre el mismo asiento, **1 retención 200 y 49 conflictos 409**, 0 respuestas inesperadas ([concurrencia-eq02-summary.json](concurrencia-eq02-summary.json)).
+- Pendiente: prueba manual con credenciales de prueba de Mercado Pago (tarjetas con titular APRO y OTHE), webhook real expuesto con un túnel y capturas.
+
+### Artefactos y comandos
+
+- [Change OpenSpec: proposal, design, tasks y delta specs](../../openspec/changes/add-online-payment/).
+- [Integration de pagos, migraciones, hold y webhook](../../tests/Integration/OnlinePaymentWorkflowApiTests.cs), [aprobación coordinada](../../tests/Integration/OnlinePaymentApprovalCoordinatorTests.cs), [reconciliación del webhook de Mercado Pago](../../tests/Integration/MercadoPagoWebhookReconciliationTests.cs) y [autorización del mapa y holds](../../tests/Integration/ReservationHoldApiTests.cs).
+- [Jest API de pagos digitales](../../tests/api/src/online-payment.test.ts), [colección Postman](../../tests/postman/RutaAndina-Sprint2.postman_collection.json) y [guía de Postman/Newman](../../tests/postman/README.md).
+- [Prueba k6 de concurrencia con login passenger](../../tests/performance/seat-hold-concurrency.js) y [guía k6](../../tests/performance/README.md).
+- [Instrucciones del modo Fake y de la prueba manual con Mercado Pago](../../tests/README.md).
+
+Para repetir localmente, con Docker encendido y el `.env` cargado (incluye `MERCADOPAGO_WEBHOOK_SECRET`):
+
+```powershell
+docker compose up --build -d
+Invoke-RestMethod http://localhost:8080/health
+dotnet test tests/Integration/TransportPlatform.Integration.Tests.csproj -m:1 -nodeReuse:false
+$env:API_BASE_URL='http://localhost:8080'
+npm --prefix tests/api test -- --runInBand
+npx newman run tests/postman/RutaAndina-Sprint2.postman_collection.json --env-var "passengerPassword=$env:POSTMAN_PASSENGER_PASSWORD" --env-var "agentPassword=$env:IDENTITY_SEED_AGENT_PASSWORD" --env-var "agencyAdminPassword=$env:IDENTITY_SEED_AGENCY_ADMIN_PASSWORD" --env-var "superAdminPassword=$env:IDENTITY_SEED_SUPER_ADMIN_PASSWORD" --env-var "mercadoPagoWebhookSecret=$env:MERCADOPAGO_WEBHOOK_SECRET" --reporters cli,json --reporter-json-export docs/evidencias/postman-sprint2.json
+k6 run --summary-export docs/evidencias/concurrencia-eq02-summary.json tests/performance/seat-hold-concurrency.js
+docker compose down
+```
+
+El JSON de Newman guarda los valores de `--env-var`: ocultar las contraseñas antes de cada commit.
+
+Capturas por tomar: pantalla 07 con el Card Payment Brick, compra completa con pasajes (08), Mis viajes (09), descarga del PDF y resultados de las pruebas. Guardarlas en `docs/evidencias/capturas/` y enlazarlas aquí.
+
+### Criterios de la rúbrica relacionados
+
+| Criterio | Evidencia |
+|---|---|
+| [1. Problema y requerimientos](../criterios-evaluacion.md#1-problema-y-requerimientos) | Compra digital con cuenta passenger, confirmación y pasajes por asiento. |
+| [4. Desarrollo basado en SDD](../criterios-evaluacion.md#4-desarrollo-basado-en-sdd) | [Artefactos y delta specs del change](../../openspec/changes/add-online-payment/). |
+| [5. Pruebas unitarias e integración](../criterios-evaluacion.md#5-pruebas-unitarias-e-integracion) | Unit **171/171**, Architecture **2/2**, Integration **33/33**. |
+| [6. Pruebas End to End](../criterios-evaluacion.md#6-pruebas-end-to-end) | Jest API **17/17**, Newman **126/126**, k6 EQ-02 1 éxito y 49 conflictos. |
+| [7. Interfaz y UX](../criterios-evaluacion.md#7-interfaz-y-ux) | Pantallas 05–09; capturas pendientes. |

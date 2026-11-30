@@ -85,7 +85,13 @@ public sealed class AgencyCatalogAdminApiTests
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType));
         var map = await client.GetFromJsonAsync<SeatMapDto>($"/api/v1/trips/{trip.TripId}/seats");
         var seatId = map!.Seats[0].TripSeatId;
-        using var holdResponse = await client.PostAsJsonAsync("/api/v1/reservations/holds", new { tripId = trip.TripId, tripSeatIds = new[] { seatId } });
+        var passengerToken = await RegisterPassengerAsync(client);
+        using var holdRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/reservations/holds")
+        {
+            Content = JsonContent.Create(new { tripId = trip.TripId, tripSeatIds = new[] { seatId } })
+        };
+        holdRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", passengerToken);
+        using var holdResponse = await client.SendAsync(holdRequest);
         Assert.Equal(HttpStatusCode.OK, holdResponse.StatusCode);
         using var cancelResponse = await client.PostAsync($"/api/v1/admin/agencies/{agencyId}/trips/{trip.TripId}/cancel", null);
         Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
@@ -104,6 +110,29 @@ public sealed class AgencyCatalogAdminApiTests
     private sealed record TripDto(Guid TripId, decimal Price, string Status);
     private sealed record SeatMapDto(Guid TripId, SeatDto[] Seats);
     private sealed record SeatDto(Guid TripSeatId, int Number, string Status);
+
+    private static async Task<string> RegisterPassengerAsync(HttpClient client)
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        var registration = new
+        {
+            firstNames = "Pasajero de prueba",
+            lastNames = "Agencia",
+            documentType = "Dni",
+            documentNumber = Random.Shared.Next(10_000_000, 99_999_999).ToString(),
+            email = $"agency-passenger-{unique}@example.test",
+            phoneNumber = "999111222",
+            password = "Integration-passenger-password",
+            termsAccepted = true,
+            whatsappConsent = false
+        };
+        using var registered = await client.PostAsJsonAsync("/api/v1/auth/register", registration);
+        Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+        using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = registration.email, password = registration.password });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var auth = await login.Content.ReadFromJsonAsync<AuthResponse>();
+        return auth!.AccessToken;
+    }
     private sealed class HttpResponseMessageList(IReadOnlyList<HttpResponseMessage> items) : IDisposable
     {
         public IReadOnlyList<HttpResponseMessage> Items { get; } = items;

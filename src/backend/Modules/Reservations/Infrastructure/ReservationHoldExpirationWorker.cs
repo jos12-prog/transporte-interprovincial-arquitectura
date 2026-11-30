@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using TransportPlatform.Modules.Reservations.Application.Contracts;
+using TransportPlatform.Modules.Reservations.Application.UseCases;
 
 namespace TransportPlatform.Modules.Reservations.Infrastructure;
 
@@ -20,8 +20,8 @@ public sealed class ReservationHoldExpirationWorker(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var repository = scope.ServiceProvider.GetRequiredService<IReservationRepository>();
-                var expiredCount = await repository.ExpireHoldsAsync(timeProvider.GetUtcNow(), stoppingToken);
+                var useCase = scope.ServiceProvider.GetRequiredService<ExpireReservationHoldsUseCase>();
+                var expiredCount = await useCase.ExecuteAsync(stoppingToken);
                 if (expiredCount > 0)
                 {
                     logger.LogInformation("Expired {ExpiredCount} reservation holds.", expiredCount);

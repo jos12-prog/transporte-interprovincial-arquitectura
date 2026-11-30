@@ -20,7 +20,7 @@ Cada decisión se establece considerando el contexto académico del proyecto, la
 | **ADR-08** | Reserva temporal | DA08, DA03 | Estado HELD digital durante 10 minutos y expiración distribuida |
 | **ADR-09** | Caché | DA06, DA11 | Redis para búsquedas y catálogos, TTL de 60 segundos |
 | **ADR-10** | Procesamiento asíncrono | DA10 | RabbitMQ |
-| **ADR-11** | Pasarela de pagos | DA09 | Culqi mediante patrón Adapter |
+| **ADR-11** | Pasarela de pagos | DA09 | Mercado Pago mediante patrón Adapter |
 | **ADR-12** | Notificaciones | DA10, DA13 | WhatsApp Business Cloud API mediante procesamiento asíncrono |
 | **ADR-13** | Auditoría | DA12 | Registro de operaciones críticas |
 | **ADR-14** | Escalabilidad | DA01, DA05, DA06 | Escalamiento horizontal de la aplicación |
@@ -72,7 +72,7 @@ La solución tendrá menor complejidad operacional inicialmente, pero deberá ma
 
 ## Contexto
 
-Las reglas de negocio no deben depender directamente de PostgreSQL, Redis, RabbitMQ, Culqi, WhatsApp o del framework utilizado.
+Las reglas de negocio no deben depender directamente de PostgreSQL, Redis, RabbitMQ, Mercado Pago, WhatsApp o del framework utilizado.
 
 ## Decisión
 
@@ -415,7 +415,7 @@ Se deberán implementar reintentos, manejo de errores y control de mensajes dupl
 
 ---
 
-# 12. ADR-11 — Culqi mediante Adapter
+# 12. ADR-11 — Mercado Pago mediante Adapter
 
 ## Contexto
 
@@ -426,10 +426,11 @@ Las alternativas consideradas son:
 - Stripe.
 - Culqi.
 - Niubiz.
+- Mercado Pago.
 
 ## Decisión
 
-Se seleccionará **Culqi** para la primera versión y se integrará mediante `IPaymentGateway` en Aplicación, implementada por `CulqiPaymentAdapter` en Infraestructura. El frontend obtiene un token mediante Culqi Checkout; el backend crea el cargo y valida la respuesta del servidor. Los webhooks firmados HMAC reconcilian el resultado; el primer evento válido es autoritativo y el procesamiento es idempotente por `charge_id` único.
+Se seleccionará **Mercado Pago** (Checkout API vía Orders API) para la primera versión y se integrará mediante `IPaymentGateway` en Aplicación, implementada por `MercadoPagoPaymentAdapter` en Infraestructura. El frontend obtiene un token de tarjeta con el Card Payment Brick; el backend crea la order con `POST /v1/orders` y `X-Idempotency-Key`, calcula el monto con la reserva y valida la respuesta del servidor. Los webhooks se verifican con firma HMAC-SHA256 (`x-signature` y `x-request-id`); una firma inválida responde 401 sin procesar. Con firma válida, el backend consulta la order con `GET /v1/orders/{id}`, de modo que el webhook no es autoritativo por sí mismo. El endpoint limita cada IP a 30 solicitudes por minuto, los cuerpos a 32 KiB y la consulta a 15 s. El procesamiento es idempotente por los identificadores del proveedor (order y pago). Los reembolsos usan `POST /v1/orders/{id}/refund`. En desarrollo y CI se usa `FakePaymentGateway`, prohibido en producción.
 
 ```text
 Servicio de Pagos
@@ -438,16 +439,16 @@ Servicio de Pagos
 Payment Adapter
        │
        ▼
-      Culqi
+  Mercado Pago
 ```
 
 ## Justificación
 
-Para este proyecto se prioriza una alternativa orientada al contexto peruano y adecuada para una integración mediante API.
+Para este proyecto se prioriza una alternativa que opere en Perú con soles y que permita una integración mediante API. Culqi fue la primera opción, pero rechazó la cuenta de integración porque el proyecto no cuenta con RUC. Mercado Pago entrega credenciales de prueba sin esa aprobación, procesa tarjetas en PEN y firma sus webhooks, por lo que se mantiene la verificación HMAC.
 
 El patrón Adapter permite mantener la lógica de negocio independiente del proveedor seleccionado.
 
-Por tanto, si posteriormente se requiriera utilizar Stripe o Niubiz, la lógica principal de reservas no debería modificarse significativamente.
+Por tanto, si posteriormente se requiriera utilizar Culqi, Stripe o Niubiz, la lógica principal de reservas no debería modificarse significativamente.
 
 ## Consecuencia
 
@@ -606,7 +607,8 @@ Permite detectar problemas relacionados con reservas, pagos, colas, caché y ser
 | Caché | Redis | **Sí** | Adecuado para consultas frecuentes. |
 | Mensajería | RabbitMQ | **Sí** | Permite procesamiento asíncrono y desacoplamiento. |
 | Pago | Stripe | No | Se prioriza una alternativa orientada al contexto peruano. |
-| Pago | Culqi | **Sí** | Adecuado para la primera versión y encapsulado mediante Adapter. |
+| Pago | Culqi | No | Rechazó la cuenta de integración por falta de RUC. |
+| Pago | Mercado Pago | **Sí** | Credenciales de prueba sin aprobación previa, pagos en PEN, webhooks firmados y encapsulado mediante Adapter. |
 | Pago | Niubiz | No | Se mantiene como alternativa futura. |
 | Comunicación | API REST | **Sí** | Separación entre clientes y backend. |
 | Notificaciones | WhatsApp Business API | **Sí** | Canal de comunicación complementario para pasajeros. |
@@ -657,7 +659,7 @@ Las decisiones adoptadas permiten establecer una arquitectura inicial coherente 
         │               │                │
         │               │             Adapter
         │               │                │
-        │               │              Culqi
+        │               │          Mercado Pago
         │               │
         └───────┬───────┘
                 ▼

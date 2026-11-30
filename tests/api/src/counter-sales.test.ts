@@ -45,7 +45,7 @@ describe('counter sales HTTP contract', () => {
     }
     expect(departure).toBeDefined();
 
-    const mapResponse = await fetch(`${baseUrl}/api/v1/trips/${departure!.tripId}/seats`);
+    const mapResponse = await fetch(`${baseUrl}/api/v1/trips/${departure!.tripId}/seats`, { headers: headers(agent.accessToken) });
     expect(mapResponse.status).toBe(200);
     const map = await mapResponse.json() as SeatMap;
     expect(JSON.stringify(map)).not.toMatch(/passenger|dni|email|phone/i);

@@ -49,7 +49,7 @@ En este nivel se hace explícito el enfoque de **Monolito Modular** para el back
   * Autenticación y autorización basada en ASP.NET Core Identity y Claims (validando rol, empresa y agencia).
   * Coordinación de los 7 módulos de negocio (MI01 a MI07) en un único proceso en memoria.
   * Gestión de concurrencia y transacciones ACID en la reserva de asientos para evitar sobreventas.
-  * Verificación criptográfica e idempotente de webhooks provenientes de la pasarela de pagos Culqi.
+  * Verificación criptográfica e idempotente de webhooks provenientes de la pasarela de pagos Mercado Pago.
   * Publicación de eventos en RabbitMQ para el despacho asíncrono de notificaciones a través de WhatsApp.
 
 ### 4.3. Base de Datos Relacional Principal
@@ -84,7 +84,7 @@ En este nivel se hace explícito el enfoque de **Monolito Modular** para el back
 * **ADR-07 — PostgreSQL:** Provee soporte ACID y bloqueos necesarios para la integridad de asientos y reservas.
 * **ADR-09 — Redis:** Caché de lectura obligatoria (RC12) para soportar alta demanda sin degradar la base de datos.
 * **ADR-12 — RabbitMQ:** Cola durable de eventos para procesar notificaciones asíncronas tolerantes a fallos (RC13).
-* **ADR-11 — Culqi mediante Adapter:** Integración de pagos desacoplada mediante `IPaymentGateway`.
+* **ADR-11 — Mercado Pago mediante Adapter:** Integración de pagos desacoplada mediante `IPaymentGateway`.
 * **ADR-12 — WhatsApp Business Cloud API:** Canal oficial de mensajería para confirmaciones y alertas preventivas.
 
 ---
@@ -102,8 +102,8 @@ En este nivel se hace explícito el enfoque de **Monolito Modular** para el back
    * Credenciales administradas mediante variables de entorno seguras (Secrets Manager).
 
 3. **Backend API → Pasarela de Pagos:**
-   * Comunicación saliente HTTPS con autenticación por API Keys / Secret Token.
-   * Comunicación entrante (Webhooks) validada con firmas HMAC SHA-256 en las cabeceras HTTP y verificación de idempotencia contra la base de datos.
+   * Comunicación saliente HTTPS con `Authorization: Bearer <access token>` y `X-Idempotency-Key`.
+   * Comunicación entrante (webhook) validada con firma HMAC SHA-256 (`x-signature` y `x-request-id`), limitada a 30 solicitudes por minuto por IP y cuerpos de 32 KiB; con firma válida el backend consulta la order con timeout de 15 s, con idempotencia por los identificadores del proveedor.
 
 
 ## 7. Alcance y aislamiento v1

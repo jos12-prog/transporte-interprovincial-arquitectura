@@ -50,9 +50,9 @@ Los estados de pago son `PENDING`, `APPROVED`, `REJECTED`, `ERROR` y `REFUNDED`.
 
 | ID | Requisito funcional |
 |---|---|
-| **RF18** | El sistema debe permitir iniciar el pago electrónico mediante un token obtenido con Culqi Checkout y crear el cargo desde el backend. |
-| **RF19** | El sistema debe validar la respuesta del servidor Culqi y reconciliarla con webhooks firmados mediante HMAC antes de confirmar la reserva. |
-| **RF20** | El sistema debe registrar el estado del pago y procesar idempotentemente los eventos por `charge_id` único; si el cargo aprobado llega después de expirar la reserva, debe confirmar solo si los asientos siguen libres y, en caso contrario, registrar el pago como `REFUNDED`. |
+| **RF18** | El sistema debe permitir iniciar el pago electrónico mediante un token obtenido con el Card Payment Brick de Mercado Pago y crear la order de pago desde el backend, que calcula el monto con la reserva. |
+| **RF19** | El sistema debe validar la respuesta del servidor de Mercado Pago y reconciliarla con webhooks firmados mediante HMAC (`x-signature`) antes de confirmar la reserva; con firma válida debe consultar la order en Mercado Pago, y el endpoint debe limitar tasa, tamaño y tiempo. |
+| **RF20** | El sistema debe registrar el estado del pago y procesar idempotentemente los eventos por los identificadores únicos del proveedor (order y pago); si el pago aprobado llega después de expirar la reserva, debe confirmar solo si los asientos siguen libres y, en caso contrario, registrar el pago como `REFUNDED`. |
 | **RF21** | El sistema debe impedir que una reserva sea confirmada cuando el pago no haya sido validado correctamente. |
 
 ### 2.5 Operación presencial

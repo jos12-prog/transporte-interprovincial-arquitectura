@@ -29,7 +29,7 @@ public sealed class TripSearchApplicationTests
             new PublicAgencySummary(companyId, "Ruta Sur", agencyId, "Terminal Centro", "Ayacucho")
         ]);
         var cache = new FakeTripSearchCache();
-        var useCase = new SearchTripsUseCase(scheduling, companies, cache);
+        var useCase = new SearchTripsUseCase(scheduling, companies, cache, TimeProvider.System);
 
         var result = await useCase.ExecuteAsync(new SearchTripsRequest(
             " Ayacucho ", " Lima ", new DateOnly(2026, 11, 23),
@@ -51,7 +51,7 @@ public sealed class TripSearchApplicationTests
     {
         var scheduling = new FakeTransportSchedulingApi([]);
         var companies = new FakeCompaniesAgenciesApi([]);
-        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache());
+        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache(), TimeProvider.System);
 
         var exception = await Assert.ThrowsAsync<SearchTripsValidationException>(() =>
             useCase.ExecuteAsync(new SearchTripsRequest("Ayacucho", " ayacucho ", null,
@@ -69,7 +69,7 @@ public sealed class TripSearchApplicationTests
     {
         var scheduling = new FakeTransportSchedulingApi([]);
         var companies = new FakeCompaniesAgenciesApi([]);
-        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache());
+        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache(), TimeProvider.System);
 
         var results = await useCase.ExecuteAsync(new SearchTripsRequest(
             "Ayacucho", "Lima", new DateOnly(2026, 11, 23)));
@@ -91,7 +91,7 @@ public sealed class TripSearchApplicationTests
         var companies = new FakeCompaniesAgenciesApi(
             [new PublicAgencySummary(companyId, "Ruta Sur", agencyId, "Terminal Centro", "Ayacucho")]);
         var cache = new FakeTripSearchCache();
-        var useCase = new SearchTripsUseCase(scheduling, companies, cache);
+        var useCase = new SearchTripsUseCase(scheduling, companies, cache, TimeProvider.System);
         var date = new DateOnly(2026, 11, 23);
 
         var miss = await useCase.ExecuteAsync(new SearchTripsRequest(" Ayacucho ", "Lima", date));
@@ -110,13 +110,33 @@ public sealed class TripSearchApplicationTests
     {
         var scheduling = new FakeTransportSchedulingApi([]);
         var companies = new FakeCompaniesAgenciesApi([]);
-        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache { ThrowOnGet = true });
+        var useCase = new SearchTripsUseCase(scheduling, companies, new FakeTripSearchCache { ThrowOnGet = true }, TimeProvider.System);
 
         var result = await useCase.ExecuteAsync(new SearchTripsRequest("Ayacucho", "Lima", new DateOnly(2026, 11, 23)));
 
         Assert.False(result.CacheHit);
         Assert.Empty(result.Results);
         Assert.NotNull(scheduling.Criteria);
+    }
+
+    [Fact]
+    public async Task SearchUseCaseExcludesDeparturesThatHaveAlreadyPassedIncludingCachedResults()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var pastTrip = new ScheduledTripSummary(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Ayacucho", "Lima",
+            now.AddMinutes(-1), now.AddHours(1), "Toyota Avanza", 60m, "PEN", 5);
+        var companyId = pastTrip.CompanyId;
+        var agencyId = pastTrip.AgencyId;
+        var cache = new FakeTripSearchCache();
+        var useCase = new SearchTripsUseCase(
+            new FakeTransportSchedulingApi([pastTrip]),
+            new FakeCompaniesAgenciesApi([new PublicAgencySummary(companyId, "Ruta Sur", agencyId, "Terminal Centro", "Ayacucho")]),
+            cache,
+            new FrozenTimeProvider(now));
+
+        var request = new SearchTripsRequest("Ayacucho", "Lima", DateOnly.FromDateTime(now.Date));
+        Assert.Empty((await useCase.ExecuteAsync(request)).Results);
+        Assert.Empty((await useCase.ExecuteAsync(request)).Results);
     }
 
     [Fact]
@@ -188,6 +208,9 @@ public sealed class TripSearchApplicationTests
 
         public Task<SeatLayoutDto?> GetSeatLayoutAsync(Guid tripId, CancellationToken cancellationToken = default) =>
             Task.FromResult<SeatLayoutDto?>(null);
+
+        public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<OnlineTripPaymentDetails?>(null);
     }
 
     private sealed class FakeCompaniesAgenciesApi(IReadOnlyList<PublicAgencySummary> agencies) : ICompaniesAgenciesApi
@@ -248,6 +271,9 @@ public sealed class TripSearchApplicationTests
             LayoutLookupCount++;
             return Task.FromResult<SeatLayoutDto?>(null);
         }
+
+        public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<OnlineTripPaymentDetails?>(null);
     }
 
     private sealed class FakeReservationsApi(IReadOnlyDictionary<Guid, int> counts) : IReservationsApi
@@ -289,5 +315,10 @@ public sealed class TripSearchApplicationTests
             RequestedTripIds = tripIds;
             return Task.FromResult(counts);
         }
+    }
+
+    private sealed class FrozenTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

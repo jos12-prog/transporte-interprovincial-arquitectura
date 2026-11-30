@@ -24,7 +24,7 @@
 | **Control de versiones** | Git y GitHub | Repositorio centralizado de código y documentación arquitectónica con control de ramas. | — |
 | **Pipeline CI/CD** | GitHub Actions | Automatización de compilación, pruebas unitarias y construcción de imágenes Docker en cada integración. | ADR-15 |
 | **Observabilidad** | Serilog + Health Checks | Logs estructurados en formato JSON para trazabilidad y auditoría. Endpoints de estado (`/health`) para monitoreo. | ADR-12, ADR-15 |
-| **Pasarela de pagos** | Culqi (mediante Adapter) | Pasarela orientada al contexto peruano, integrada mediante `IPaymentGateway` → `CulqiPaymentAdapter`. | ADR-11 |
+| **Pasarela de pagos** | Mercado Pago (mediante Adapter) | Pasarela que opera en Perú con soles y credenciales de prueba, integrada mediante `IPaymentGateway` → `MercadoPagoPaymentAdapter`. | ADR-11 |
 | **Notificaciones** | WhatsApp Business Cloud API (mediante Adapter) | Canal de comunicación para confirmaciones, recordatorios, cancelaciones y alertas preventivas. Procesado de forma asíncrona mediante RabbitMQ. | ADR-10, ADR-12 |
 
 ---
@@ -78,7 +78,7 @@ flowchart TB
         end
     end
 
-    EXT_PAGOS["Pasarela de Pagos Externa<br/><b>Culqi</b><br/>(mediante CulqiPaymentAdapter)"]
+    EXT_PAGOS["Pasarela de Pagos Externa<br/><b>Mercado Pago</b><br/>(mediante MercadoPagoPaymentAdapter)"]
     EXT_NOTIF["Proveedor de Notificaciones<br/><b>WhatsApp Business Cloud API</b><br/>(mediante WhatsAppNotificationAdapter)"]
 
     CLIENTE -->|"HTTPS / TLS 1.3"| NGINX
@@ -150,7 +150,7 @@ sequenceDiagram
 | ASP.NET Core 8 + JWT | Autenticación y autorización RBAC | ADR-05, ADR-06 |
 | ASP.NET Core 8 + Rate Limiting | Rate Limiting | ADR-06 |
 | Nginx | Balanceo de carga, terminación TLS | ADR-01, ADR-10 |
-| Culqi (CulqiPaymentAdapter) | Patrón Adapter para pagos | ADR-11 |
+| Mercado Pago (MercadoPagoPaymentAdapter) | Patrón Adapter para pagos | ADR-11 |
 | WhatsApp Business Cloud API (WhatsAppNotificationAdapter) | Patrón Adapter para notificaciones | ADR-12 |
 | Serilog | Auditoría y logs estructurados | ADR-13, ADR-15 |
 | Docker + Docker Compose | Despliegue reproducible del monolito | ADR-01 |

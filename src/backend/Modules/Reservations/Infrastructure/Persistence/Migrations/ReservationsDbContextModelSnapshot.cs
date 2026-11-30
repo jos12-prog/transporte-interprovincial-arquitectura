@@ -48,6 +48,16 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
 
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("contact_phone");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -61,6 +71,10 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasColumnType("character varying(128)")
                         .HasColumnName("hold_token_hash");
 
+                    b.Property<Guid?>("PassengerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("passenger_user_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -71,11 +85,17 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                         .HasColumnType("uuid")
                         .HasColumnName("trip_id");
 
+                    b.Property<DateTimeOffset?>("WhatsappConsentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("whatsapp_consent_at_utc");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Status", "ExpiresAtUtc");
 
                     b.HasIndex("CompanyId", "AgencyId", "TripId");
+
+                    b.HasIndex("PassengerUserId", "Status", "CreatedAtUtc");
 
                     b.ToTable("reservations", "reservations");
                 });
@@ -116,7 +136,6 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
             modelBuilder.Entity("TransportPlatform.Modules.Reservations.Domain.Entities.Ticket", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -222,6 +241,16 @@ namespace TransportPlatform.Modules.Reservations.Infrastructure.Persistence.Migr
                                 .HasMaxLength(8)
                                 .HasColumnType("character varying(8)")
                                 .HasColumnName("dni");
+
+                            b1.Property<string>("DocumentNumber")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("document_number");
+
+                            b1.Property<string>("DocumentType")
+                                .HasMaxLength(16)
+                                .HasColumnType("character varying(16)")
+                                .HasColumnName("document_type");
 
                             b1.Property<string>("FirstNames")
                                 .IsRequired()

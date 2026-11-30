@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using TransportPlatform.Modules.SalesPayments.Infrastructure.Persistence;
 using TransportPlatform.Modules.SalesPayments.Application.Contracts;
 using TransportPlatform.Modules.SalesPayments.Infrastructure.Pdf;
+using TransportPlatform.Modules.SalesPayments.Application.UseCases;
+using TransportPlatform.Modules.SalesPayments.Infrastructure.MercadoPago;
+using TransportPlatform.Shared.Contracts.Modules;
 using QuestPDF.Infrastructure;
 
 namespace TransportPlatform.Modules.SalesPayments.Infrastructure;
@@ -18,7 +21,17 @@ public static class InfrastructureRegistration
             ?? "Host=postgres;Port=5432;Database=transport;Username=transport;Password=local-development-only";
         services.AddDbContext<SalesPaymentsDbContext>(options => options.UseNpgsql(connectionString, postgres =>
             postgres.MigrationsHistoryTable("__EFMigrationsHistory", "sales_payments")));
+        services.AddScoped<IOnlinePaymentAttemptRepository, EfOnlinePaymentAttemptRepository>();
+        services.AddScoped<IDigitalTicketPdfReadRepository, EfDigitalTicketPdfReadRepository>();
+        services.AddScoped<IOnlinePaymentReservationStatusApi, SalesPaymentsOnlinePaymentReservationStatusApi>();
+        services.AddPaymentGateway(configuration);
         services.AddSingleton<ITicketPdfGenerator, QuestTicketPdfGenerator>();
+        services.AddScoped<StartOnlinePaymentUseCase>();
+        services.AddScoped<ReconcileOnlinePaymentUseCase>();
+        services.AddScoped<ReconcileMercadoPagoWebhookUseCase>();
+        services.AddScoped<RefundLateOnlinePaymentUseCase>();
+        services.AddScoped<GetPassengerReservationsUseCase>();
+        services.AddScoped<GetDigitalTicketPdfUseCase>();
         return services;
     }
 }

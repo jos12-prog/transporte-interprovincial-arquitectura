@@ -25,11 +25,22 @@ public sealed class AuthController(
     public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
     {
         var result = await registerPassenger.ExecuteAsync(new RegisterPassengerCommand(
-            request.FullName, request.Dni, request.Email, request.PhoneNumber, request.Password), cancellationToken);
+            $"{request.FirstNames} {request.LastNames}", request.DocumentNumber, request.Email, request.PhoneNumber,
+            request.Password, request.FirstNames, request.LastNames, request.DocumentType, request.TermsAccepted), cancellationToken);
         if (!result.Succeeded)
             return Problem(statusCode: result.Failure == IdentityFailure.Conflict ? 409 : 400,
                 title: result.Failure == IdentityFailure.Conflict ? "La cuenta ya existe." : "Los datos enviados no son válidos.");
-        return CreatedAtAction(nameof(Me), new { }, new { userId = result.Value });
+        var user = await users.FindByIdAsync(result.Value!, cancellationToken);
+        return CreatedAtAction(nameof(Me), new { }, new
+        {
+            userId = result.Value,
+            user = user is null ? null : new
+            {
+                id = user.Id, fullName = user.FullName, firstNames = user.FirstNames, lastNames = user.LastNames,
+                email = user.NormalizedEmail.ToLowerInvariant(), role = user.Role,
+                documentType = user.DocumentType, documentNumber = user.NormalizedDni, phoneNumber = user.PhoneNumber
+            }
+        });
     }
 
     /// <summary>Inicia sesión para pasajeros y personal.</summary>
@@ -59,7 +70,10 @@ public sealed class AuthController(
             accessToken = access.Token,
             tokenType = "Bearer",
             expiresAtUtc = access.ExpiresAtUtc,
-            user = new { id = access.User.Id, role = access.User.Role, fullName = access.User.FullName, email = access.User.NormalizedEmail.ToLowerInvariant() }
+            user = new { id = access.User.Id, role = access.User.Role, fullName = access.User.FullName,
+                firstNames = access.User.FirstNames, lastNames = access.User.LastNames,
+                email = access.User.NormalizedEmail.ToLowerInvariant(), documentType = access.User.DocumentType,
+                documentNumber = access.User.NormalizedDni, phoneNumber = access.User.PhoneNumber }
         });
     }
 
@@ -77,6 +91,7 @@ public sealed class AuthController(
         return Ok(getCurrentUser.Execute(user));
     }
 
-    public sealed record RegisterRequest(string FullName, string Dni, string Email, string PhoneNumber, string Password);
+    public sealed record RegisterRequest(string FirstNames, string LastNames, string DocumentType, string DocumentNumber,
+        string Email, string PhoneNumber, string Password, bool TermsAccepted);
     public sealed record LoginRequest(string Identifier, string Password);
 }

@@ -113,7 +113,7 @@ El contrato es conceptual: los plazos, penalidades y condiciones requieren valid
 | DA04 — Seguridad y Aislamiento multiempresa | Contratos que permiten aplicar el contexto de autorización en los casos de uso. |
 | DA06 / DA11 — Rendimiento y Caché | Posibilidad de optimizar implementaciones de acceso a datos y repositorios sin alterar los casos de uso. |
 | DA05 — Escalabilidad | Separación de responsabilidades y adaptadores sustituibles. |
-| DA09 — Pagos con Adapter | Desacopla la lógica de ventas y pagos respecto de Culqi (`IPaymentGateway`). |
+| DA09 — Pagos con Adapter | Desacopla la lógica de ventas y pagos respecto de Mercado Pago (`IPaymentGateway`). |
 | DA10 — Notificaciones asíncronas | Desacopla el envío de WhatsApp (`INotificationGateway`) procesado vía RabbitMQ. |
 | DA14 — Mantenibilidad | Bajo acoplamiento mediante interfaces, facilidad de pruebas unitarias y extensibilidad. |
 

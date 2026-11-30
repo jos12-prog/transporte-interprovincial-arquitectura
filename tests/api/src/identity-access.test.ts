@@ -11,17 +11,21 @@ describe('identity-access HTTP contract', () => {
   it('validates registration, creates a passenger, rejects duplicates, and publishes the Bearer contract', async () => {
     const invalid = await fetch(`${baseUrl}/api/v1/auth/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName: 'Pasajero API', dni: '123', email, phoneNumber: '999111222', password }),
+      body: JSON.stringify({ firstNames: 'Pasajero', lastNames: 'API', documentType: 'Dni', documentNumber: '123', email, phoneNumber: '999111222', password, termsAccepted: true }),
     });
     expect(invalid.status).toBe(400);
     expect(invalid.headers.get('content-type')).toContain('application/problem+json');
 
-    const request = { fullName: 'Pasajero API', dni, email, phoneNumber: '999111222', password };
+    const request = { firstNames: 'Pasajero', lastNames: 'API', documentType: 'Dni', documentNumber: dni, email, phoneNumber: '999111222', password, termsAccepted: true, whatsappConsent: false };
     const created = await fetch(`${baseUrl}/api/v1/auth/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
     });
     expect(created.status).toBe(201);
-    expect((await created.json()).userId).toEqual(expect.any(String));
+    const createdPayload = await created.json();
+    expect(createdPayload.userId).toEqual(expect.any(String));
+    expect(createdPayload.user.firstNames).toBe('Pasajero');
+    expect(createdPayload.user.lastNames).toBe('API');
+    expect(createdPayload.user).toMatchObject({ documentType: 'Dni', documentNumber: dni, phoneNumber: '999111222', email });
 
     const duplicate = await fetch(`${baseUrl}/api/v1/auth/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
@@ -46,6 +50,7 @@ describe('identity-access HTTP contract', () => {
     expect(session.user.role).toBe('passenger');
     expect(session.user.fullName).toBe('Pasajero API');
     expect(session.user.email).toBe(email.toLowerCase());
+    expect(session.user).toMatchObject({ firstNames: 'Pasajero', lastNames: 'API', documentType: 'Dni', documentNumber: dni, phoneNumber: '999111222' });
     expect(session.tokenType).toBe('Bearer');
     expect(new Date(session.expiresAtUtc).getTime()).toBeGreaterThan(Date.now());
 
