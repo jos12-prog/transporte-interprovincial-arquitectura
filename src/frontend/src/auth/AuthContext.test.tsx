@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { saveTripContext } from '@/lib/tripContextSession';
+import { SESSION_EXPIRED_EVENT } from '@/api/authenticatedFetch';
 
 function SessionProbe() {
   const { session, setSession, signOut } = useAuth();
@@ -34,5 +35,20 @@ describe('AuthProvider persistence', () => {
     expect(sessionStorage.getItem('ra.hold.reservation-1')).toBeNull();
     expect(sessionStorage.getItem('ra.trip.trip-1')).toBeNull();
     expect(sessionStorage.getItem('ra.trip.trip-2')).toBeNull();
+  });
+
+  it('emits session expiration exactly when expiresAtUtc is reached and clears its timer on unmount', () => {
+    jest.useFakeTimers();
+    const expiresAtUtc = new Date(Date.now() + 1_000).toISOString();
+    const expired = jest.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    const view = render(<AuthProvider initialSession={{ accessToken: 'token', expiresAtUtc, user: { id: 'p1', role: 'passenger' } }}><SessionProbe /></AuthProvider>);
+    act(() => { jest.advanceTimersByTime(999); });
+    expect(expired).not.toHaveBeenCalled();
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(expired).toHaveBeenCalledTimes(1);
+    view.unmount();
+    window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
+    jest.useRealTimers();
   });
 });

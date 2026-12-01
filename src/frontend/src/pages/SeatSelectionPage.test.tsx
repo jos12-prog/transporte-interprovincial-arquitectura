@@ -51,6 +51,7 @@ describe('seat selection page', () => {
     expect(await screen.findByRole('button', { name: 'Asiento 1, Libre' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Asiento 3, Pendiente de pago' })).toBeDisabled();
     expect(screen.getByText('Disponibilidad en tiempo real')).toBeInTheDocument();
+    expect(screen.getByText(/lun 30 nov.*05:00/)).toBeInTheDocument();
     expect(screen.getByText(/Ayacucho 05:00 → Lima 14:00 · Andes Express · Toyota Avanza/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Actualizar mapa/i })).not.toBeInTheDocument();
     expect(screen.getByText('Tócalo para elegirlo')).toBeInTheDocument();
@@ -100,7 +101,7 @@ describe('seat selection page', () => {
     const holdCall = fetchMock.mock.calls[1];
     expect(holdCall[0]).toBe('/api/v1/reservations/holds');
     expect(JSON.parse(holdCall[1].body as string)).toEqual({ tripId: 'trip-1', tripSeatIds: ['seat-1', 'seat-2'] });
-    expect(holdCall[1].headers.Authorization).toBe('Bearer test-passenger-token');
+    expect(new Headers(holdCall[1].headers).get('Authorization')).toBe('Bearer test-passenger-token');
     expect(sessionStorage.getItem('ra.hold.hold-1')).toBe('opaque-token');
     expect(localStorage.getItem('ra.hold.hold-1')).toBeNull();
   });

@@ -58,6 +58,7 @@ public sealed record CounterSaleResult(
 
 public sealed record CounterDeparture(
     Guid TripId,
+    string Origin,
     string Destination,
     DateTimeOffset DepartureAtUtc,
     DateTimeOffset ArrivalAtUtc,

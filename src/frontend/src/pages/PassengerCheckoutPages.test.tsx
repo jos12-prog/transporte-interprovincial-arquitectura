@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
-import { PassengerDetailsPage } from '@/pages/PassengerCheckoutPages';
+import { PassengerDetailsPage, PassengerPurchaseCompletePage, PaymentPage } from '@/pages/PassengerCheckoutPages';
 import { saveTripContext } from '@/lib/tripContextSession';
 
 const checkoutState = {
@@ -36,6 +36,7 @@ describe('passenger details step', () => {
     expect(await screen.findByRole('heading', { name: 'Asiento 3 Piso 1' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeEnabled());
     expect(screen.getByRole('timer')).toHaveTextContent('Tus asientos están reservados');
+    expect(screen.getByText(/mar 01 dic.*05:00.*Toyota Avanza/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Ana' } });
     fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Quispe' } });
     fireEvent.change(screen.getByLabelText('Número de documento'), { target: { value: '12345678' } });
@@ -51,7 +52,24 @@ describe('passenger details step', () => {
       contactPhone: '999111222', contactEmail: 'ana@example.test', whatsappConsent: false,
       passengers: [{ reservationSeatId: 'reservation-seat-1', documentType: 'Dni', documentNumber: '12345678', firstNames: 'Ana', lastNames: 'Quispe' }],
     });
-    expect(request.headers.Authorization).toBe('Bearer passenger-token');
+    expect(new Headers(request.headers).get('Authorization')).toBe('Bearer passenger-token');
+  });
+
+  it('uses the shared Lima date and time format on payment and the issued ticket', async () => {
+    const checkoutStateWithPassengers = {
+      ...checkoutState,
+      passengers: [{ reservationSeatId: 'reservation-seat-1', documentType: 'Dni' as const, documentNumber: '12345678', firstNames: 'Ana', lastNames: 'Quispe' }],
+      contact: { email: 'ana@example.test', firstName: 'Ana', lastName: 'Quispe' },
+    };
+    (global.fetch as jest.Mock).mockResolvedValueOnce(apiResponse({ provider: 'Fake', publicKey: '', currency: 'PEN', amountUnit: 'decimal' }));
+    const paymentView = render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/pago', state: checkoutStateWithPassengers }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pago" element={<PaymentPage />} /></Routes></AuthProvider></MemoryRouter>);
+    expect(await screen.findByText('mar 01 dic · 05:00 → mar 01 dic · 06:00')).toBeInTheDocument();
+    paymentView.unmount();
+
+    const confirmed = { reservationId: 'reservation-1', tripId: 'trip-1', status: 'Confirmed', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: null, departureAtUtc: checkoutState.trip.departureAtUtc, arrivalAtUtc: checkoutState.trip.arrivalAtUtc, origin: 'Ayacucho', destination: 'Huanta', vehicleName: 'Toyota Avanza', vehicleModelName: 'Avanza', price: 10, companyName: 'Andes Express', agencyName: 'Terminal Huamanga', agencyCity: 'Ayacucho', tickets: [{ reservationSeatId: 'reservation-seat-1', seatNumber: 3, floor: 1, ticketCode: 'RA-T000001', status: 'Issued', documentType: 'Dni', documentNumber: '12345678', firstNames: 'Ana', lastNames: 'Quispe' }] };
+    (global.fetch as jest.Mock).mockReset().mockResolvedValue(apiResponse([confirmed]));
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/emitido', state: checkoutStateWithPassengers }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/emitido" element={<PassengerPurchaseCompletePage />} /></Routes></AuthProvider></MemoryRouter>);
+    expect(await screen.findByText('mar 01 dic · 05:00')).toBeInTheDocument();
   });
 
   it('releases the hold when the passenger chooses to change seats', async () => {
@@ -64,7 +82,7 @@ describe('passenger details step', () => {
     expect(await screen.findByLabelText('Estado de navegación')).toHaveTextContent(checkoutState.trip.destination);
     expect(screen.getByLabelText('Estado de navegación')).not.toHaveTextContent('reservation-1');
     expect(screen.getByLabelText('Estado de navegación')).not.toHaveTextContent('opaque-hold-token');
-    expect(fetchMock.mock.calls[1][1].headers['X-Hold-Token']).toBe('opaque-hold-token');
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).get('X-Hold-Token')).toBe('opaque-hold-token');
     expect(storageSpy).not.toHaveBeenCalled();
   });
 
@@ -100,7 +118,7 @@ describe('passenger details step', () => {
     expect(screen.getByLabelText('Correo')).toHaveValue('ana@example.test');
     expect(screen.getByRole('heading', { name: 'Tu viaje' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Cambiar asientos' }));
-    await waitFor(() => expect((global.fetch as jest.Mock).mock.calls[1][1].headers['X-Hold-Token']).toBe('restored-hold-token'));
+    await waitFor(() => expect(new Headers((global.fetch as jest.Mock).mock.calls[1][1].headers).get('X-Hold-Token')).toBe('restored-hold-token'));
   });
 
   it('restores a held reservation when navigation has the hold but no trip', async () => {

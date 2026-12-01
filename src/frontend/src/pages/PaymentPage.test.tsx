@@ -44,7 +44,7 @@ describe('online payment screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Simular pago aprobado' }));
     expect(await screen.findByRole('heading', { name: /Listo, .*Tu viaje está confirmado/ })).toBeInTheDocument();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({ clientRequestId: expect.any(String), token: 'tkn_test_approve' });
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer passenger-token');
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).get('Authorization')).toBe('Bearer passenger-token');
     expect(sessionStorage.getItem('ra.hold.reservation-1')).toBeNull();
     expect(localStorage.getItem('ra.hold.reservation-1')).toBeNull();
   });
@@ -67,7 +67,7 @@ describe('online payment screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pagar S/ 10.00' }));
     expect(await screen.findByRole('heading', { name: /Listo, .*Tu viaje está confirmado/ })).toBeInTheDocument();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({ clientRequestId: 'request-123', token: 'tok_test_123', paymentMethodId: 'visa', installments: 1, identificationType: 'DNI', identificationNumber: '12345678' });
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer passenger-token');
+    expect(new Headers(fetchMock.mock.calls[1][1].headers).get('Authorization')).toBe('Bearer passenger-token');
   });
 
   it('retries a rejected payment with a fresh request id and a new Brick token', async () => {

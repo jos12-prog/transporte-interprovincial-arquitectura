@@ -1,7 +1,10 @@
+import { authenticatedFetch } from '@/api/authenticatedFetch';
+
 export type CounterPaymentMethod = 'Cash' | 'YapePlin' | 'Pos';
 
 export interface CounterDeparture {
   tripId: string;
+  origin: string;
   destination: string;
   departureAtUtc: string;
   arrivalAtUtc: string;
@@ -86,9 +89,9 @@ export interface CounterSalesDay {
 }
 
 async function authorized<T>(path: string, token: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
+  const response = await authenticatedFetch(`/api/v1${path}`, token, {
     ...init,
-    headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...init?.headers },
+    headers: { Accept: 'application/json', ...init?.headers },
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => ({})) as { title?: string; detail?: string };
@@ -119,8 +122,8 @@ export function getCounterSaleDetail(token: string, agencyId: string, saleId: st
 }
 
 export async function downloadCounterSalePdf(token: string, agencyId: string, saleId: string): Promise<Blob> {
-  const response = await fetch(`/api/v1/staff/agencies/${encodeURIComponent(agencyId)}/counter-sales/${encodeURIComponent(saleId)}/tickets.pdf`, {
-    headers: { Accept: 'application/pdf', Authorization: `Bearer ${token}` },
+  const response = await authenticatedFetch(`/api/v1/staff/agencies/${encodeURIComponent(agencyId)}/counter-sales/${encodeURIComponent(saleId)}/tickets.pdf`, token, {
+    headers: { Accept: 'application/pdf' },
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => ({})) as { title?: string; detail?: string };
@@ -128,3 +131,4 @@ export async function downloadCounterSalePdf(token: string, agencyId: string, sa
   }
   return response.blob();
 }
+

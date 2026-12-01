@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '@/api/authenticatedFetch';
+
 export interface CompanyAdmin {
   companyId: string;
   name: string;
@@ -55,11 +57,10 @@ export interface SaveVehicleModelInput {
 }
 
 async function request<T>(path: string, token: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(path, {
+  const response = await authenticatedFetch(path, token, {
     method,
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -88,3 +89,4 @@ export const saveVehicleModel = (token: string, input: SaveVehicleModelInput, id
   request<VehicleModelAdmin>(id ? `/api/v1/admin/vehicle-models/${id}` : '/api/v1/admin/vehicle-models', token, id ? 'PUT' : 'POST', input);
 export const setVehicleModelActive = (token: string, id: string, isActive: boolean) =>
   request<VehicleModelAdmin>(`/api/v1/admin/vehicle-models/${id}/status`, token, 'PATCH', { isActive });
+

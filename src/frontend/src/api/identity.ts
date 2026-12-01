@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '@/api/authenticatedFetch';
+
 export type TechnicalRole = 'passenger' | 'agent' | 'agency_admin' | 'super_admin';
 
 export interface AuthUser {
@@ -52,7 +54,7 @@ export function registerPassenger(input: {
 export interface StaffAgencySummary { agencyId: string; agencyName: string; companyName: string; city: string }
 
 export async function getStaffAgencies(accessToken: string): Promise<StaffAgencySummary[]> {
-  const response = await fetch(`${baseUrl}/api/v1/staff/agencies`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const response = await authenticatedFetch(`${baseUrl}/api/v1/staff/agencies`, accessToken);
   if (!response.ok) throw new Error('No se pudieron cargar las agencias.');
   return response.json();
 }
@@ -74,3 +76,4 @@ export function roleHome(role: TechnicalRole): string {
     super_admin: '/superadmin',
   }[role];
 }
+

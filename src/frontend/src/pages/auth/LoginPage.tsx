@@ -7,7 +7,7 @@ import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SubmitButton, type SubmitState } from '@/components/auth/SubmitButton';
 import { login, roleHome } from '@/api/identity';
 import { useAuth } from '@/auth/AuthContext';
-import { safePassengerReturnTo } from '@/auth/returnTo';
+import { safePassengerReturnTo, safeRoleReturnTo } from '@/auth/returnTo';
 
 export function LoginPage({ staff = false }: { staff?: boolean }) {
   const [state, setState] = useState<SubmitState>('idle');
@@ -16,7 +16,8 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
   const { setSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const requestedReturnTo = safePassengerReturnTo((location.state as { from?: unknown; returnTo?: unknown } | null)?.from ?? (location.state as { returnTo?: unknown } | null)?.returnTo);
+  const loginState = location.state as { from?: unknown; returnTo?: unknown; reason?: string } | null;
+  const requestedReturnTo = safePassengerReturnTo(loginState?.from ?? loginState?.returnTo);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +29,9 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
       const session = await login(String(form.get('identifier')), String(form.get('password')));
       setSession(session, !staff && form.get('remember') === 'on');
       setState('done');
-      const destination = session.user.role === 'passenger' ? requestedReturnTo ?? roleHome(session.user.role) : roleHome(session.user.role);
+      const destination = loginState?.reason === 'expired'
+        ? safeRoleReturnTo(loginState.from, session.user.role) ?? roleHome(session.user.role)
+        : session.user.role === 'passenger' ? requestedReturnTo ?? roleHome(session.user.role) : roleHome(session.user.role);
       navigate(destination, { replace: true, state: session.user.role === 'passenger' ? undefined : requestedReturnTo ? { notice: 'Tu cuenta pertenece al personal; te redirigimos a tu espacio de trabajo.' } : undefined });
     } catch (reason) {
       setState('idle');
@@ -39,6 +42,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
   return (
     <AuthLayout variant={staff ? 'staff' : 'passenger-login'} eyebrow={staff ? 'Acceso del personal' : undefined}>
       <AuthCard passengerBrand={!staff} title={staff ? 'Bienvenido al portal' : 'Inicia sesión'} description={staff ? 'Ingrese con su correo corporativo.' : 'Reserva tu asiento y revisa tus pasajes en un solo lugar.'}>
+        {loginState?.reason === 'expired' ? <p role="status" className="mb-4 rounded-button bg-accent-500/15 px-3 py-2 text-sm font-medium text-white">Tu sesión expiró. Vuelve a iniciar sesión.</p> : null}
         <form className="space-y-4" onSubmit={submit}>
           {staff ? <>
             <AuthField id="identifier" name="identifier" label="Correo corporativo" type="email" autoComplete="username" required />

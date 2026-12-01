@@ -40,6 +40,7 @@ public sealed class CounterSalesWorkflowApiTests
         var agencyId = agencyJson.RootElement[0].GetProperty("agencyId").GetGuid();
         var adminAgencyId = agencyJson.RootElement[0].GetProperty("agencyId").GetGuid();
         var departures = await FindDepartureAsync(client, agencyId);
+        Assert.Equal("Ayacucho", departures.Origin);
         var seatMap = await client.GetFromJsonAsync<SeatMapDto>($"/api/v1/trips/{departures.TripId}/seats");
         Assert.NotNull(seatMap);
         Assert.DoesNotContain("passenger", JsonSerializer.Serialize(seatMap), StringComparison.OrdinalIgnoreCase);
@@ -172,7 +173,7 @@ public sealed class CounterSalesWorkflowApiTests
                 if (tripId == excludedTripId || tripId == excludedTripId2 || item.GetProperty("isCancelled").GetBoolean() ||
                     item.GetProperty("availableSeats").GetInt32() < 1 || DateTimeOffset.Parse(item.GetProperty("departureAtUtc").GetString()!) <= DateTimeOffset.UtcNow)
                     continue;
-                return new DepartureDto(tripId, item.GetProperty("price").GetDecimal());
+                return new DepartureDto(tripId, item.GetProperty("origin").GetString()!, item.GetProperty("price").GetDecimal());
             }
         }
         throw new InvalidOperationException("The development seed must include at least three upcoming Andes Express departures.");
@@ -221,7 +222,7 @@ public sealed class CounterSalesWorkflowApiTests
         Assert.False(string.IsNullOrWhiteSpace(document.RootElement.GetProperty("title").GetString()));
     }
 
-    private sealed record DepartureDto(Guid TripId, decimal Price);
+    private sealed record DepartureDto(Guid TripId, string Origin, decimal Price);
     private sealed record SeatMapDto(Guid TripId, SeatDto[] Seats);
     private sealed record SeatDto(Guid TripSeatId, int Number, string Status);
 }
