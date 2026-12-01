@@ -54,7 +54,7 @@ public sealed class CounterSalesController(
         {
             var result = await createSale.ExecuteAsync(agencyId, GetActor(), new CreateCounterSaleRequest(
                 request.ClientRequestId, request.TripId, request.TripSeatIds, request.Passengers,
-                paymentMethod, request.AmountReceived, request.OperationCode), cancellationToken);
+                paymentMethod, request.AmountReceived, request.OperationCode, request.WhatsappConsent), cancellationToken);
             return StatusCode(StatusCodes.Status201Created, result);
         }
         catch (CounterSaleValidationException exception) { return Problem(statusCode: 400, title: "Solicitud inválida.", detail: exception.Message); }
@@ -148,4 +148,5 @@ public sealed record CreateCounterSaleHttpRequest(
     IReadOnlyList<CounterSalePassengerInput> Passengers,
     string PaymentMethod,
     decimal? AmountReceived,
-    string? OperationCode);
+    string? OperationCode,
+    bool WhatsappConsent = false);

@@ -51,6 +51,11 @@ function renderAgent(path = '/agente', dashboard: CounterSalesDashboard = { depa
   return render(<MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><LocationProbe /><AuthProvider initialSession={session}><Routes><Route element={<StaffShell role="Agente" />} path="/agente"><Route element={<CounterSalesDashboardPage />} index /><Route element={<CounterSalePage />} path="venta/:tripId" /><Route element={<CounterSalesOperationsPage />} path="operaciones" /></Route></Routes></AuthProvider></MemoryRouter>);
 }
 
+async function waitForSalePage(date?: string) {
+  await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, date ?? expect.any(String)));
+  return screen.findByRole('heading', { name: 'Venta de pasajes' }, { timeout: 5000 });
+}
+
 describe('flujo de venta en ventanilla', () => {
   beforeEach(() => { jest.clearAllMocks(); window.sessionStorage.clear(); });
 
@@ -114,7 +119,7 @@ describe('flujo de venta en ventanilla', () => {
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: jest.fn(() => 'blob:ticket-pdf') });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
     renderAgent(`/agente/venta/${tripId}`);
-    await screen.findByRole('heading', { name: 'Venta de pasajes' });
+    await waitForSalePage();
     // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     expect(screen.queryByRole('radio', { name: /Un solo nombre para todos/ })).not.toBeInTheDocument();
@@ -132,7 +137,7 @@ describe('flujo de venta en ventanilla', () => {
     expect(await screen.findByText('RA-V000001')).toBeInTheDocument();
     expect(screen.getByText('RA-T000001')).toBeInTheDocument();
     expect(screen.getByText(/1 pasaje emitido · Efectivo/)).toBeInTheDocument();
-    expect(createCounterSale).toHaveBeenCalledWith(token, agencyId, expect.objectContaining({ paymentMethod: 'Cash', tripSeatIds: ['seat-1'], passengers: [{ dni: null, firstNames: 'Ana', lastNames: 'Quispe', phone: '987654321' }] }));
+    expect(createCounterSale).toHaveBeenCalledWith(token, agencyId, expect.objectContaining({ paymentMethod: 'Cash', whatsappConsent: true, tripSeatIds: ['seat-1'], passengers: [{ dni: null, firstNames: 'Ana', lastNames: 'Quispe', phone: '987654321' }] }));
     expect(screen.getByRole('button', { name: /Imprimir \/ descargar PDF/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Imprimir \/ descargar PDF/ }));
     await waitFor(() => expect(downloadCounterSalePdf).toHaveBeenCalledWith(token, agencyId, sale.saleId));
@@ -142,7 +147,7 @@ describe('flujo de venta en ventanilla', () => {
 
   it('marca el celular como obligatorio e inválido si no cumple el formato', async () => {
     renderAgent(`/agente/venta/${tripId}`);
-    await screen.findByRole('heading', { name: 'Venta de pasajes' });
+    await waitForSalePage();
     // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     const phone = screen.getByLabelText('Celular asiento 1');
@@ -155,7 +160,7 @@ describe('flujo de venta en ventanilla', () => {
     const twoTicketSale = { ...sale, seatCount: 2, totalAmount: 20, tickets: [sale.tickets[0], { ...sale.tickets[0], reservationSeatId: 'reservation-seat-2', seatNumber: 2, code: 'RA-T000002' }] };
     jest.mocked(createCounterSale).mockResolvedValue(twoTicketSale);
     renderAgent(`/agente/venta/${tripId}`);
-    await screen.findByRole('heading', { name: 'Venta de pasajes' });
+    await waitForSalePage();
     // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     fireEvent.click(screen.getByRole('button', { name: 'Asiento 2, Libre' }));
@@ -185,11 +190,12 @@ describe('flujo de venta en ventanilla', () => {
       ],
     })));
     expect(await screen.findByText('2 pasajes emitidos · Efectivo · RA-V000001')).toBeInTheDocument();
+    expect(screen.getAllByText('Pasaje enviado por WhatsApp a 9•• ••• 321')).toHaveLength(1);
   });
 
   it('al reducir a un asiento oculta las opciones de modo y conserva los datos individuales', async () => {
     renderAgent(`/agente/venta/${tripId}`);
-    await screen.findByRole('heading', { name: 'Venta de pasajes' });
+    await waitForSalePage();
     // StaffShell puede reasignar la agencia después del primer render y recargar la venta; esperar al mapa evita la carrera.
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
     fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
@@ -202,9 +208,66 @@ describe('flujo de venta en ventanilla', () => {
 
   it('cancela el flujo de venta con Esc y regresa a la ventanilla', async () => {
     renderAgent(`/agente/venta/${tripId}`);
-    await screen.findByRole('heading', { name: 'Venta de pasajes' });
+    await waitForSalePage();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(await screen.findByRole('heading', { name: 'Salidas de la agencia' })).toBeInTheDocument();
+  });
+
+  it('envía el consentimiento WhatsApp marcado por defecto y muestra el teléfono enmascarado', async () => {
+    jest.mocked(createCounterSale).mockResolvedValue(sale);
+    renderAgent(`/agente/venta/${tripId}`);
+    await waitForSalePage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }, { timeout: 5000 }));
+    fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos asiento 1'), { target: { value: 'Quispe' } });
+    fireEvent.change(screen.getByLabelText('Celular asiento 1'), { target: { value: '987654321' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    const consent = screen.getByRole('checkbox', { name: 'El pasajero acepta recibir su pasaje por WhatsApp' });
+    expect(consent).toBeChecked();
+    fireEvent.change(screen.getByLabelText('Monto recibido'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    await waitFor(() => expect(createCounterSale).toHaveBeenCalledWith(token, agencyId, expect.objectContaining({ whatsappConsent: true })));
+    expect(await screen.findByText('Pasaje enviado por WhatsApp a 9•• ••• 321', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText('987654321')).not.toBeInTheDocument();
+  });
+
+  it('permite rechazar WhatsApp y lo muestra en el resultado de la venta', async () => {
+    jest.mocked(createCounterSale).mockResolvedValue(sale);
+    renderAgent(`/agente/venta/${tripId}`);
+    await waitForSalePage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }, { timeout: 5000 }));
+    fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos asiento 1'), { target: { value: 'Quispe' } });
+    fireEvent.change(screen.getByLabelText('Celular asiento 1'), { target: { value: '987654321' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'El pasajero acepta recibir su pasaje por WhatsApp' }));
+    fireEvent.change(screen.getByLabelText('Monto recibido'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    await waitFor(() => expect(createCounterSale).toHaveBeenCalledWith(token, agencyId, expect.objectContaining({ whatsappConsent: false })));
+    expect(await screen.findByText('No se envió por WhatsApp', undefined, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('muestra un aviso enmascarado por cada celular distinto de la venta', async () => {
+    const twoTicketSale = { ...sale, seatCount: 2, totalAmount: 20, tickets: [sale.tickets[0], { ...sale.tickets[0], reservationSeatId: 'reservation-seat-2', seatNumber: 2, code: 'RA-T000002' }] };
+    jest.mocked(createCounterSale).mockResolvedValue(twoTicketSale);
+    renderAgent(`/agente/venta/${tripId}`);
+    await waitForSalePage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }, { timeout: 5000 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Asiento 2, Libre' }));
+    for (const [seat, firstNames, phone] of [[1, 'Ana', '987654321'], [2, 'Luis', '912345678']] as const) {
+      fireEvent.change(screen.getByLabelText(`Nombres asiento ${seat}`), { target: { value: firstNames } });
+      fireEvent.change(screen.getByLabelText(`Apellidos asiento ${seat}`), { target: { value: 'Quispe' } });
+      fireEvent.change(screen.getByLabelText(`Celular asiento ${seat}`), { target: { value: phone } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    expect(screen.getByRole('checkbox', { name: 'El pasajero acepta recibir su pasaje por WhatsApp' })).toBeChecked();
+    fireEvent.change(screen.getByLabelText('Monto recibido'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    await waitFor(() => expect(createCounterSale).toHaveBeenCalledWith(token, agencyId, expect.objectContaining({ whatsappConsent: true })));
+    expect(await screen.findByText('Pasaje enviado por WhatsApp a 9•• ••• 321', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('Pasaje enviado por WhatsApp a 9•• ••• 678', undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText('987654321')).not.toBeInTheDocument();
+    expect(screen.queryByText('912345678')).not.toBeInTheDocument();
   });
 
   it('muestra operaciones y filtros propios del agente', async () => {

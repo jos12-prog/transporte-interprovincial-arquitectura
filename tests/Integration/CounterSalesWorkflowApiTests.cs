@@ -126,6 +126,27 @@ public sealed class CounterSalesWorkflowApiTests
             Assert.DoesNotContain(winnerDni, eventPayload, StringComparison.Ordinal);
             Assert.DoesNotContain(winnerFirstNames, eventPayload, StringComparison.Ordinal);
             Assert.Contains(saleCode!, eventPayload, StringComparison.Ordinal);
+
+            var noConsentEvents = await salesDb.OutboxMessages.AsNoTracking()
+                .Where(item => item.EventType == "CounterSaleWhatsappRequested")
+                .Select(item => item.Payload).ToListAsync();
+            Assert.DoesNotContain(noConsentEvents, payload => payload.Contains(saleCode!, StringComparison.Ordinal));
+
+            using var consentedResponse = await client.PostAsJsonAsync($"/api/v1/staff/agencies/{agencyId}/counter-sales",
+                SalePayload(departures.TripId, available[2].TripSeatId, departures.Price, true));
+            Assert.Equal(HttpStatusCode.Created, consentedResponse.StatusCode);
+            using var consentedJson = JsonDocument.Parse(await consentedResponse.Content.ReadAsStringAsync());
+            var consentedSaleCode = consentedJson.RootElement.GetProperty("saleCode").GetString()!;
+            var whatsappPayloads = await salesDb.OutboxMessages.AsNoTracking()
+                .Where(item => item.EventType == "CounterSaleWhatsappRequested")
+                .Select(item => item.Payload).ToListAsync();
+            var whatsappPayload = Assert.Single(whatsappPayloads, payload => payload.Contains(consentedSaleCode, StringComparison.Ordinal));
+            using var whatsappJson = JsonDocument.Parse(whatsappPayload);
+            var notification = whatsappJson.RootElement.GetProperty("notification");
+            Assert.True(notification.GetProperty("WhatsappConsent").GetBoolean());
+            Assert.Equal(departures.Origin, notification.GetProperty("Origin").GetString());
+            Assert.Equal("987654321", notification.GetProperty("ContactPhone").GetString());
+            Assert.DoesNotContain("[Prueba] Counter", whatsappPayload, StringComparison.Ordinal);
         }
         finally
         {
@@ -179,12 +200,22 @@ public sealed class CounterSalesWorkflowApiTests
         throw new InvalidOperationException("The development seed must include at least three upcoming Andes Express departures.");
     }
 
-    private static object SalePayload(Guid tripId, Guid seatId, decimal price) => new
+    private static object SalePayload(Guid tripId, Guid seatId, decimal price, bool? whatsappConsent = null)
     {
-        clientRequestId = Guid.NewGuid(), tripId, tripSeatIds = new[] { seatId },
-        passengers = new[] { new { dni = Random.Shared.Next(10_000_000, 99_999_999).ToString(), firstNames = "[Prueba] Pasajero", lastNames = "[Prueba] Counter", phone = "987654321" } },
-        paymentMethod = "Cash", amountReceived = price, operationCode = (string?)null
-    };
+        var payload = new Dictionary<string, object?>
+        {
+            ["clientRequestId"] = Guid.NewGuid(),
+            ["tripId"] = tripId,
+            ["tripSeatIds"] = new[] { seatId },
+            ["passengers"] = new[] { new { dni = Random.Shared.Next(10_000_000, 99_999_999).ToString(), firstNames = "[Prueba] Pasajero", lastNames = "[Prueba] Counter", phone = "987654321" } },
+            ["paymentMethod"] = "Cash",
+            ["amountReceived"] = price,
+            ["operationCode"] = null
+        };
+        if (whatsappConsent.HasValue)
+            payload["whatsappConsent"] = whatsappConsent.Value;
+        return payload;
+    }
 
     private static async Task<string> LoginAsync(HttpClient client, string identifier, string password)
     {
