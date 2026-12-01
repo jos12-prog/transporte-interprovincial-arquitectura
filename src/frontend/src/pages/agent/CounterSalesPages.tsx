@@ -99,8 +99,8 @@ export function CounterSalePage() {
   const [stage, setStage] = useState<'seats' | 'payment'>('seats');
   const [passengerMode, setPassengerMode] = useState<'per-seat' | 'single-holder'>('per-seat');
   const [holder, setHolder] = useState({ dni: '', firstNames: '', lastNames: '', phone: '' });
-  const refresh = useCallback(async () => { if (!tripId) return; const fresh = await getTripSeatMap(tripId); setMap(fresh); }, [tripId]);
-  useEffect(() => { let active = true; setLoading(true); Promise.all([getTripSeatMap(tripId), session ? getCounterDepartures(session.accessToken, agencyId, today()) : Promise.reject(new Error('Sesión no disponible.'))]).then(([seatMap, dashboard]) => { if (!active) return; setMap(seatMap); setDeparture(dashboard.departures.find(item => item.tripId === tripId) ?? null); }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'No se pudo cargar el viaje.'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [agencyId, session, tripId]);
+  const refresh = useCallback(async () => { if (!tripId) return; const fresh = await getTripSeatMap(tripId, session?.accessToken); setMap(fresh); }, [session, tripId]);
+  useEffect(() => { let active = true; setLoading(true); Promise.all([getTripSeatMap(tripId, session?.accessToken), session ? getCounterDepartures(session.accessToken, agencyId, today()) : Promise.reject(new Error('Sesión no disponible.'))]).then(([seatMap, dashboard]) => { if (!active) return; setMap(seatMap); setDeparture(dashboard.departures.find(item => item.tripId === tripId) ?? null); }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'No se pudo cargar el viaje.'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [agencyId, session, tripId]);
   useEffect(() => { const id = window.setInterval(() => { void refresh().catch(() => undefined); }, 10_000); return () => window.clearInterval(id); }, [refresh]);
   useEffect(() => {
     if (!error || !error.toLocaleLowerCase('es-PE').includes('asiento')) return undefined;
