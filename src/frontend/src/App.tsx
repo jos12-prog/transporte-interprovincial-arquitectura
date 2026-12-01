@@ -14,9 +14,12 @@ import { CounterSalePage, CounterSalesDashboardPage, CounterSalesOperationsPage 
 import { PassengerDetailsPage, PassengerPurchaseCompletePage, PaymentPage } from '@/pages/PassengerCheckoutPages';
 import { PassengerTripsPage } from '@/pages/PassengerTripsPage';
 import { PassengerHelpPage } from '@/pages/PassengerHelpPage';
+import { SessionExpiryBoundary } from '@/auth/SessionExpiryBoundary';
 
 export function AppRoutes() {
   return (
+    <>
+    <SessionExpiryBoundary />
     <Routes>
       <Route path="/" element={<Navigate to="/pasajero" replace />} />
       <Route path="/pasajero/login" element={<LoginPage />} />
@@ -62,5 +65,6 @@ export function AppRoutes() {
       </Route>
       <Route path="*" element={<RoleLanding title="Página no encontrada" />} />
     </Routes>
+    </>
   );
 }

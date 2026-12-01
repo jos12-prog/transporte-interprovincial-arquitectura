@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { StaffShell } from '@/layouts/StaffShell';
 import { getStaffAgencies } from '@/api/identity';
-import { createCounterSale, downloadCounterSalePdf, getCounterDepartures, getCounterSaleDetail, getCounterSales } from '@/api/counter-sales';
+import { createCounterSale, downloadCounterSalePdf, getCounterDepartures, getCounterSaleDetail, getCounterSales, type CounterSalesDashboard } from '@/api/counter-sales';
 import { getTripSeatMap } from '@/api/reservations';
 import { CounterSalePage, CounterSalesDashboardPage, CounterSalesOperationsPage } from './CounterSalesPages';
 
@@ -23,7 +23,7 @@ const token = 'agent-token';
 const agencyId = 'agency-test';
 const tripId = 'trip-test';
 const departure = {
-  tripId, destination: 'Huanta', departureAtUtc: '2099-11-25T11:00:00Z', arrivalAtUtc: '2099-11-25T12:00:00Z',
+  tripId, origin: 'Ayacucho', destination: 'Huanta', departureAtUtc: '2099-11-25T11:00:00Z', arrivalAtUtc: '2099-11-25T12:00:00Z',
   vehicleDisplayName: 'Toyota Avanza', vehicleModelName: 'Avanza', price: 10, currency: 'PEN',
   occupiedSeats: 2, availableSeats: 4, capacity: 6, isCancelled: false,
 };
@@ -39,11 +39,16 @@ const seatMap = {
 };
 const session = { accessToken: token, expiresAtUtc: '2099-01-01T00:00:00Z', user: { id: 'agent-1', role: 'agent' as const, fullName: 'Agente de prueba' } };
 
-function renderAgent(path = '/agente') {
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{location.pathname}{location.search}</output>;
+}
+
+function renderAgent(path = '/agente', dashboard: CounterSalesDashboard = { departures: [departure], summary: { totalSold: 20, currency: 'PEN', issuedTickets: 2, totalsByMethod: { Cash: 20 }, nextDepartureAtUtc: departure.departureAtUtc } }) {
   jest.mocked(getStaffAgencies).mockResolvedValue([{ agencyId, agencyName: 'Terminal Huamanga', companyName: 'Andes Express', city: 'Ayacucho' }]);
-  jest.mocked(getCounterDepartures).mockResolvedValue({ departures: [departure], summary: { totalSold: 20, currency: 'PEN', issuedTickets: 2, totalsByMethod: { Cash: 20 }, nextDepartureAtUtc: departure.departureAtUtc } });
+  jest.mocked(getCounterDepartures).mockResolvedValue(dashboard);
   jest.mocked(getTripSeatMap).mockResolvedValue(seatMap);
-  return render(<MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={session}><Routes><Route element={<StaffShell role="Agente" />} path="/agente"><Route element={<CounterSalesDashboardPage />} index /><Route element={<CounterSalePage />} path="venta/:tripId" /><Route element={<CounterSalesOperationsPage />} path="operaciones" /></Route></Routes></AuthProvider></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><LocationProbe /><AuthProvider initialSession={session}><Routes><Route element={<StaffShell role="Agente" />} path="/agente"><Route element={<CounterSalesDashboardPage />} index /><Route element={<CounterSalePage />} path="venta/:tripId" /><Route element={<CounterSalesOperationsPage />} path="operaciones" /></Route></Routes></AuthProvider></MemoryRouter>);
 }
 
 describe('flujo de venta en ventanilla', () => {
@@ -57,6 +62,49 @@ describe('flujo de venta en ventanilla', () => {
     expect(await screen.findByText('33%')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vender viaje a Huanta' }));
     expect(await screen.findByRole('heading', { name: 'Venta de pasajes' })).toBeInTheDocument();
+  });
+
+  it('conserva la fecha seleccionada al navegar con Vender y F2', async () => {
+    const firstRender = renderAgent();
+    const date = screen.getByLabelText('Fecha');
+    fireEvent.change(date, { target: { value: '2099-11-25' } });
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vender viaje a Huanta' }));
+    expect(await screen.findByTestId('location')).toHaveTextContent(`/agente/venta/${tripId}?fecha=2099-11-25`);
+
+    firstRender.unmount();
+    renderAgent();
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-11-25' } });
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    await screen.findByRole('button', { name: 'Vender viaje a Huanta' });
+    fireEvent.keyDown(window, { key: 'F2' });
+    expect(await screen.findByTestId('location')).toHaveTextContent(`/agente/venta/${tripId}?fecha=2099-11-25`);
+  });
+
+  it('carga salida, precio y ruta de una fecha seleccionada distinta de hoy y permite iniciar el cobro', async () => {
+    renderAgent(`/agente/venta/${tripId}?fecha=2099-11-25`);
+    // StaffShell asigna la agencia después del primer render y la página recarga; esperar esa carga evita la carrera en CI.
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    expect(await screen.findByRole('heading', { name: 'Venta de pasajes' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('Ruta: Ayacucho – Huanta')).toBeInTheDocument();
+    expect(screen.getByText(/Precio: S\/\s*10\.00/)).toBeInTheDocument();
+    expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25');
+    fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
+    fireEvent.change(screen.getByLabelText('Nombres asiento 1'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos asiento 1'), { target: { value: 'Quispe' } });
+    fireEvent.change(screen.getByLabelText('Celular asiento 1'), { target: { value: '987654321' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+    expect(screen.getByRole('heading', { name: /Total/ })).toHaveTextContent('S/ 10.00');
+  });
+
+  it('explica que la salida no está disponible y no permite cobrar', async () => {
+    renderAgent(`/agente/venta/${tripId}?fecha=2099-11-25`, { departures: [], summary: { totalSold: 0, currency: 'PEN', issuedTickets: 0, totalsByMethod: {}, nextDepartureAtUtc: null } });
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    expect(await screen.findByRole('button', { name: /Volver a ventanilla/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('No encontramos esta salida. Vuelve a la ventanilla.');
+    expect(screen.queryByText(/S\/\s*0\.00/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cobrar' })).toBeDisabled();
+    expect(createCounterSale).not.toHaveBeenCalled();
   });
 
   it('selecciona asientos, registra pasajero, cobra y muestra la emisión', async () => {

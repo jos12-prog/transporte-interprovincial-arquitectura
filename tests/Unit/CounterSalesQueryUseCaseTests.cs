@@ -86,7 +86,7 @@ public sealed class CounterSalesQueryUseCaseTests
             DepartureAgencyId = agencyId;
             DepartureAgentId = agentUserId;
             var next = NowUtc.AddHours(1);
-            IReadOnlyList<CounterDeparture> departures = [new(Guid.NewGuid(), "Huanta", next, next.AddHours(1), "Toyota Avanza", "Avanza", 40m, "PEN", 1, 5, 6, false)];
+            IReadOnlyList<CounterDeparture> departures = [new(Guid.NewGuid(), "Ayacucho", "Huanta", next, next.AddHours(1), "Toyota Avanza", "Avanza", 40m, "PEN", 1, 5, 6, false)];
             return Task.FromResult((departures, new CounterSalesSummary(80m, "PEN", 2, new Dictionary<PaymentMethod, decimal> { [PaymentMethod.Cash] = 80m }, next)));
         }
 

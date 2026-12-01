@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { AuthSession } from '@/api/identity';
+import { SESSION_EXPIRED_EVENT } from '@/api/authenticatedFetch';
 import { clearHoldSession } from '@/lib/holdSession';
 import { clearTripContext } from '@/lib/tripContextSession';
 
@@ -33,6 +34,13 @@ export function AuthProvider({ children, initialSession = null }: PropsWithChild
     } catch { /* A browser storage policy must not prevent authentication in memory. */ }
   };
   const signOut = () => { clearHoldSession(); clearTripContext(); setSession(null); };
+  useEffect(() => {
+    if (!session) return undefined;
+    const expiresAt = Date.parse(session.expiresAtUtc);
+    if (!Number.isFinite(expiresAt)) return undefined;
+    const timeout = window.setTimeout(() => window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT)), Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [session]);
   const value = useMemo(() => ({ session, setSession, signOut }), [session]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

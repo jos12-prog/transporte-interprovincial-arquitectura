@@ -47,7 +47,7 @@ public sealed class EfCounterSalesReadRepository(
         {
             var total = capacity.GetValueOrDefault(trip.Id);
             var free = available.GetValueOrDefault(trip.Id);
-            return new CounterDeparture(trip.Id, trip.DestinationCitySnapshot, trip.DepartureAtUtc, trip.ArrivalAtUtc,
+            return new CounterDeparture(trip.Id, trip.OriginCitySnapshot, trip.DestinationCitySnapshot, trip.DepartureAtUtc, trip.ArrivalAtUtc,
                 trip.VehicleDisplayNameSnapshot, trip.VehicleModelNameSnapshot, trip.Price, trip.Currency,
                 Math.Max(0, total - free), free, total,
                 trip.Status == TransportPlatform.Modules.TransportScheduling.Domain.Entities.TripStatus.Cancelled);

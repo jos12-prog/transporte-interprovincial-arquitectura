@@ -1,4 +1,5 @@
 import type { AuthSession } from '@/api/identity';
+import { authenticatedFetch } from '@/api/authenticatedFetch';
 import type { SeatLayoutPosition } from '@/components/seats/SeatLayoutView';
 
 export interface AgencyRoute { routeId: string; originCity: string; destinationCity: string; isActive: boolean }
@@ -8,9 +9,9 @@ export interface AgencyTrip { tripId: string; routeId: string; vehicleId: string
 export interface AgencyVehicleModel { vehicleModelId: string; name: string; category: string | null; capacity: number; isActive: boolean; seats: Array<{ number: number; floor: number; row: number | null; column: number | null }> }
 
 async function request<T>(session: AuthSession, agencyId: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api/v1/admin/agencies/${agencyId}${path}`, {
+  const response = await authenticatedFetch(`/api/v1/admin/agencies/${agencyId}${path}`, session.accessToken, {
     ...init,
-    headers: { Authorization: `Bearer ${session.accessToken}`, 'Content-Type': 'application/json', ...init.headers },
+    headers: { 'Content-Type': 'application/json', ...init.headers },
   });
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));

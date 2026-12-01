@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '@/api/authenticatedFetch';
+
 export interface PaymentCheckoutConfiguration { publicKey: string; currency: string; amountUnit: 'decimal'; provider: 'Fake' | 'MercadoPago' }
 export interface OnlinePaymentResult { paymentId: string; status: 'Pending' | 'Approved' | 'Rejected' | 'Error' | 'Refunded'; userMessage?: string | null }
 export interface OnlinePaymentCardData { token: string; paymentMethodId: string; installments: number; identificationType?: string; identificationNumber?: string }
@@ -24,10 +26,11 @@ export async function startOnlinePayment(reservationId: string, accessToken: str
     identificationType: card.identificationType,
     identificationNumber: card.identificationNumber,
   };
-  const response = await fetch(`/api/v1/reservations/${encodeURIComponent(reservationId)}/payments`, {
-    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+  const response = await authenticatedFetch(`/api/v1/reservations/${encodeURIComponent(reservationId)}/payments`, accessToken, {
+    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ clientRequestId, ...payment }),
   });
   await ensureSuccess(response);
   return await response.json() as OnlinePaymentResult;
 }
+

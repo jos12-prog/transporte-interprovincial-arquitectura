@@ -4,7 +4,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import * as identityApi from '@/api/identity';
-import { safePassengerReturnTo } from '@/auth/returnTo';
+import { safePassengerReturnTo, safeRoleReturnTo } from '@/auth/returnTo';
 
 jest.mock('@/api/identity', () => ({
   ...jest.requireActual('@/api/identity'),
@@ -25,6 +25,9 @@ describe('authentication forms', () => {
     expect(safePassengerReturnTo('https://evil.example/path')).toBeNull();
     expect(safePassengerReturnTo('/admin-agencia/rutas')).toBeNull();
     expect(safePassengerReturnTo('//evil.example')).toBeNull();
+    expect(safeRoleReturnTo({ pathname: '/agente/venta/trip-1', search: '?fecha=2026-12-01' }, 'agent')).toBe('/agente/venta/trip-1?fecha=2026-12-01');
+    expect(safeRoleReturnTo('/superadmin', 'agent')).toBeNull();
+    expect(safeRoleReturnTo('/agente/../superadmin', 'agent')).toBeNull();
   });
 
   it('submits passenger credentials and redirects by technical role', async () => {
@@ -48,6 +51,18 @@ describe('authentication forms', () => {
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
     expect(await screen.findByRole('heading', { name: 'Asientos del viaje' })).toBeInTheDocument();
+  });
+
+  it('shows the expired-session notice and returns staff only to their own role area', async () => {
+    jest.mocked(identityApi.login).mockResolvedValue({
+      accessToken: 'token', expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'agent-1', role: 'agent' },
+    });
+    render(<MemoryRouter initialEntries={[{ pathname: '/personal/login', state: { reason: 'expired', from: { pathname: '/agente/venta/trip-1', search: '?fecha=2026-12-01' } } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/personal/login" element={<LoginPage staff />} /><Route path="/agente/venta/:tripId" element={<h1>Venta recuperada</h1>} /><Route path="/agente" element={<h1>Panel de agencia</h1>} /></Routes></AuthProvider></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión expiró. Vuelve a iniciar sesión.');
+    fireEvent.change(screen.getByLabelText('Correo corporativo'), { target: { value: 'agent@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar al portal' }));
+    expect(await screen.findByRole('heading', { name: 'Venta recuperada' })).toBeInTheDocument();
   });
 
   it('shows API errors accessibly', async () => {

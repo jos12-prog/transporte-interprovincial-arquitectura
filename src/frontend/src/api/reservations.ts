@@ -1,3 +1,5 @@
+import { authenticatedFetch } from '@/api/authenticatedFetch';
+
 export type SeatState = 'Available' | 'Held' | 'Occupied';
 
 export interface TripSeatMapSeat {
@@ -43,16 +45,16 @@ export interface PassengerReservationSummary {
 }
 
 export async function downloadPassengerTicketPdf(ticketCode: string, accessToken: string): Promise<Blob> {
-  const response = await fetch(`/api/v1/me/tickets/${encodeURIComponent(ticketCode)}/pdf`, {
-    headers: { Accept: 'application/pdf', Authorization: `Bearer ${accessToken}` },
+  const response = await authenticatedFetch(`/api/v1/me/tickets/${encodeURIComponent(ticketCode)}/pdf`, accessToken, {
+    headers: { Accept: 'application/pdf' },
   });
   await ensureSuccess(response);
   return response.blob();
 }
 
 export async function getPassengerTicketQrSvg(ticketCode: string, accessToken: string): Promise<string> {
-  const response = await fetch(`/api/v1/me/tickets/${encodeURIComponent(ticketCode)}/qr`, {
-    headers: { Accept: 'image/svg+xml', Authorization: `Bearer ${accessToken}` },
+  const response = await authenticatedFetch(`/api/v1/me/tickets/${encodeURIComponent(ticketCode)}/qr`, accessToken, {
+    headers: { Accept: 'image/svg+xml' },
   });
   await ensureSuccess(response);
   return response.text();
@@ -78,34 +80,35 @@ async function ensureSuccess(response: Response): Promise<void> {
 }
 
 export async function getTripSeatMap(tripId: string, accessToken?: string, signal?: AbortSignal): Promise<TripSeatMap> {
-  const response = await fetch(`/api/v1/trips/${encodeURIComponent(tripId)}/seats`, {
-    headers: { Accept: 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
-    signal,
-  });
+  const init = { headers: { Accept: 'application/json' }, signal };
+  const response = accessToken
+    ? await authenticatedFetch(`/api/v1/trips/${encodeURIComponent(tripId)}/seats`, accessToken, init)
+    : await fetch(`/api/v1/trips/${encodeURIComponent(tripId)}/seats`, init);
   await ensureSuccess(response);
   return await response.json() as TripSeatMap;
 }
 
 export async function createReservationHold(tripId: string, tripSeatIds: string[], accessToken?: string): Promise<ReservationHold> {
-  const response = await fetch('/api/v1/reservations/holds', {
+  const init: RequestInit = {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ tripId, tripSeatIds }),
-  });
+  };
+  const response = accessToken ? await authenticatedFetch('/api/v1/reservations/holds', accessToken, init) : await fetch('/api/v1/reservations/holds', init);
   await ensureSuccess(response);
   return await response.json() as ReservationHold;
 }
 
 export async function releaseReservationHold(reservationId: string, holdToken: string, accessToken?: string): Promise<void> {
-  const response = await fetch(`/api/v1/reservations/holds/${encodeURIComponent(reservationId)}`, {
-    method: 'DELETE',
-    headers: { Accept: 'application/json', 'X-Hold-Token': holdToken, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
-  });
+  const init: RequestInit = { method: 'DELETE', headers: { Accept: 'application/json', 'X-Hold-Token': holdToken } };
+  const response = accessToken
+    ? await authenticatedFetch(`/api/v1/reservations/holds/${encodeURIComponent(reservationId)}`, accessToken, init)
+    : await fetch(`/api/v1/reservations/holds/${encodeURIComponent(reservationId)}`, init);
   await ensureSuccess(response);
 }
 
 export async function getMyReservations(accessToken: string): Promise<PassengerReservationSummary[]> {
-  const response = await fetch('/api/v1/me/reservations', { headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` } });
+  const response = await authenticatedFetch('/api/v1/me/reservations', accessToken, { headers: { Accept: 'application/json' } });
   await ensureSuccess(response);
   return await response.json() as PassengerReservationSummary[];
 }
@@ -113,9 +116,10 @@ export async function getMyReservations(accessToken: string): Promise<PassengerR
 export async function updateReservationPassengers(reservationId: string, accessToken: string, payload: {
   contactPhone: string; contactEmail: string; whatsappConsent: boolean; passengers: CheckoutPassenger[];
 }): Promise<void> {
-  const response = await fetch(`/api/v1/reservations/${encodeURIComponent(reservationId)}/passengers`, {
-    method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+  const response = await authenticatedFetch(`/api/v1/reservations/${encodeURIComponent(reservationId)}/passengers`, accessToken, {
+    method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   await ensureSuccess(response);
 }
+
