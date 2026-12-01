@@ -83,8 +83,10 @@ describe('flujo de venta en ventanilla', () => {
 
   it('carga salida, precio y ruta de una fecha seleccionada distinta de hoy y permite iniciar el cobro', async () => {
     renderAgent(`/agente/venta/${tripId}?fecha=2099-11-25`);
-    expect(await screen.findByRole('heading', { name: 'Venta de pasajes' })).toBeInTheDocument();
-    expect(screen.getByText('Ruta: Ayacucho – Huanta')).toBeInTheDocument();
+    // StaffShell asigna la agencia después del primer render y la página recarga; esperar esa carga evita la carrera en CI.
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    expect(await screen.findByRole('heading', { name: 'Venta de pasajes' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('Ruta: Ayacucho – Huanta')).toBeInTheDocument();
     expect(screen.getByText(/Precio: S\/\s*10\.00/)).toBeInTheDocument();
     expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25');
     fireEvent.click(await screen.findByRole('button', { name: 'Asiento 1, Libre' }));
@@ -97,8 +99,9 @@ describe('flujo de venta en ventanilla', () => {
 
   it('explica que la salida no está disponible y no permite cobrar', async () => {
     renderAgent(`/agente/venta/${tripId}?fecha=2099-11-25`, { departures: [], summary: { totalSold: 0, currency: 'PEN', issuedTickets: 0, totalsByMethod: {}, nextDepartureAtUtc: null } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos esta salida. Vuelve a la ventanilla.');
-    expect(screen.getByRole('button', { name: /Volver a ventanilla/ })).toBeInTheDocument();
+    await waitFor(() => expect(getCounterDepartures).toHaveBeenCalledWith(token, agencyId, '2099-11-25'));
+    expect(await screen.findByRole('button', { name: /Volver a ventanilla/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('No encontramos esta salida. Vuelve a la ventanilla.');
     expect(screen.queryByText(/S\/\s*0\.00/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cobrar' })).toBeDisabled();
     expect(createCounterSale).not.toHaveBeenCalled();
