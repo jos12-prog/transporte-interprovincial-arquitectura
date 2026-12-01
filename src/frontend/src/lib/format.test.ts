@@ -1,4 +1,4 @@
-import { formatLimaDate, formatLimaDateTile, formatLimaTripDateTime, formatTripDuration } from './format';
+import { formatLimaDate, formatLimaDateTile, formatLimaTime, formatLimaTripDateTime, limaDateKey, formatTripDuration } from './format';
 
 describe('Lima date formatting', () => {
   it('formats trip departure in Spanish without seconds in America/Lima', () => {
@@ -11,6 +11,12 @@ describe('Lima date formatting', () => {
 
   it('formats the Mis viajes date tile in Lima time', () => {
     expect(formatLimaDateTile('2026-11-21T13:00:00Z')).toEqual({ month: 'NOV', day: '21', weekday: 'sáb' });
+  });
+
+  it('formats time-only labels and date keys in Lima without seconds', () => {
+    expect(formatLimaTime('2026-11-25T13:00:00Z')).toBe('08:00');
+    expect(limaDateKey('2026-11-25T02:00:00Z')).toBe('2026-11-24');
+    expect(limaDateKey('2026-11-25')).toBe('2026-11-25');
   });
 
   it('formats the duration between departure and arrival', () => {

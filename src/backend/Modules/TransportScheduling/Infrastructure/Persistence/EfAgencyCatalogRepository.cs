@@ -12,11 +12,29 @@ internal sealed class EfAgencyCatalogRepository(TransportSchedulingDbContext db)
         db.Routes.SingleOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
     public Task<bool> RouteExistsAsync(Guid id, Guid companyId, CancellationToken ct = default) =>
         db.Routes.AnyAsync(x => x.Id == id && x.CompanyId == companyId, ct);
-    public async Task AddRouteAsync(Route route, CancellationToken ct = default) { db.Routes.Add(route); await db.SaveChangesAsync(ct); }
+    public async Task<bool> RouteKeyExistsAsync(Guid companyId, string originKey, string destinationKey, Guid? excludingRouteId = null, CancellationToken ct = default)
+    {
+        return await db.Routes.AsNoTracking().AnyAsync(route => route.CompanyId == companyId &&
+            (!excludingRouteId.HasValue || route.Id != excludingRouteId.Value) &&
+            route.OriginKey == originKey && route.DestinationKey == destinationKey, ct);
+    }
+    public async Task AddRouteAsync(Route route, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockCompanyRoutesAsync(route.CompanyId, ct);
+        if (await RouteKeyExistsAsync(route.CompanyId, route.OriginKey, route.DestinationKey, ct: ct))
+            throw new AgencyCatalogConflictException("Esta ruta ya existe.");
+        db.Routes.Add(route);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
     public async Task SaveRouteAsync(Route route, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await LockCompanyRoutesAsync(route.CompanyId, ct);
         _ = await db.Routes.FromSqlInterpolated($"SELECT * FROM transport_scheduling.routes WHERE id = {route.Id} FOR UPDATE").SingleAsync(ct);
+        if (await RouteKeyExistsAsync(route.CompanyId, route.OriginKey, route.DestinationKey, route.Id, ct))
+            throw new AgencyCatalogConflictException("Esta ruta ya existe.");
         db.Routes.Update(route);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -29,7 +47,17 @@ internal sealed class EfAgencyCatalogRepository(TransportSchedulingDbContext db)
     public Task<bool> VehiclePlateExistsAsync(Guid companyId, string plate, Guid? excludingId = null, CancellationToken ct = default) =>
         db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Plate == plate && (!excludingId.HasValue || x.Id != excludingId), ct);
     public Task<bool> VehicleHasTripsAsync(Guid vehicleId, CancellationToken ct = default) => db.Trips.AnyAsync(x => x.VehicleId == vehicleId, ct);
-    public async Task AddVehicleAsync(Vehicle vehicle, CancellationToken ct = default) { db.Vehicles.Add(vehicle); await db.SaveChangesAsync(ct); }
+    public async Task AddVehicleAsync(Vehicle vehicle, CancellationToken ct = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var model = await db.VehicleModels.FromSqlInterpolated($"SELECT * FROM transport_scheduling.vehicle_models WHERE id = {vehicle.VehicleModelId} FOR UPDATE")
+            .IgnoreQueryFilters().SingleOrDefaultAsync(ct);
+        if (model is null) throw new AgencyCatalogNotFoundException("Vehicle model was not found.");
+        if (!model.IsActive) throw new AgencyCatalogConflictException("An inactive vehicle model cannot be assigned to a new vehicle.");
+        db.Vehicles.Add(vehicle);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
     public async Task SaveVehicleAsync(Vehicle vehicle, CancellationToken ct = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -78,4 +106,7 @@ internal sealed class EfAgencyCatalogRepository(TransportSchedulingDbContext db)
     private async Task LockRouteAsync(Guid routeId, CancellationToken ct) =>
         _ = await db.Routes.FromSqlInterpolated($"SELECT * FROM transport_scheduling.routes WHERE id = {routeId} FOR UPDATE")
             .SingleOrDefaultAsync(ct) ?? throw new AgencyCatalogNotFoundException("Route was not found.");
+
+    private Task LockCompanyRoutesAsync(Guid companyId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({companyId}::text, 0))", ct);
 }

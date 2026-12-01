@@ -6,6 +6,8 @@ public sealed class Route
     public Guid CompanyId { get; private set; }
     public string OriginCity { get; private set; } = string.Empty;
     public string DestinationCity { get; private set; } = string.Empty;
+    public string OriginKey { get; private set; } = string.Empty;
+    public string DestinationKey { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
 
     private Route()
@@ -21,10 +23,12 @@ public sealed class Route
 
         Id = id;
         CompanyId = companyId;
-        OriginCity = RequiredText(originCity, nameof(originCity));
-        DestinationCity = RequiredText(destinationCity, nameof(destinationCity));
+        OriginCity = CityNameNormalizer.NormalizeDisplay(originCity);
+        DestinationCity = CityNameNormalizer.NormalizeDisplay(destinationCity);
+        OriginKey = CityNameNormalizer.ComparisonKey(OriginCity);
+        DestinationKey = CityNameNormalizer.ComparisonKey(DestinationCity);
 
-        if (string.Equals(OriginCity, DestinationCity, StringComparison.OrdinalIgnoreCase))
+        if (OriginKey == DestinationKey)
         {
             throw new ArgumentException("Origin and destination must be different.", nameof(destinationCity));
         }
@@ -32,15 +36,17 @@ public sealed class Route
 
     public void Update(string originCity, string destinationCity)
     {
-        var origin = RequiredText(originCity, nameof(originCity));
-        var destination = RequiredText(destinationCity, nameof(destinationCity));
-        if (string.Equals(origin, destination, StringComparison.OrdinalIgnoreCase))
+        var origin = CityNameNormalizer.NormalizeDisplay(originCity);
+        var destination = CityNameNormalizer.NormalizeDisplay(destinationCity);
+        if (CityNameNormalizer.ComparisonKey(origin) == CityNameNormalizer.ComparisonKey(destination))
         {
             throw new ArgumentException("Origin and destination must be different.", nameof(destinationCity));
         }
 
         OriginCity = origin;
         DestinationCity = destination;
+        OriginKey = CityNameNormalizer.ComparisonKey(origin);
+        DestinationKey = CityNameNormalizer.ComparisonKey(destination);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;

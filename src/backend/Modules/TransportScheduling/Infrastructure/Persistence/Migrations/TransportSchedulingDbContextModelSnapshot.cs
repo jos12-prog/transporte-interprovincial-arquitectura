@@ -46,6 +46,11 @@ namespace TransportPlatform.Modules.TransportScheduling.Infrastructure.Persisten
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<string>("Name")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -95,6 +100,12 @@ namespace TransportPlatform.Modules.TransportScheduling.Infrastructure.Persisten
                         .HasColumnType("character varying(120)")
                         .HasColumnName("destination_city");
 
+                    b.Property<string>("DestinationKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("destination_key");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -107,12 +118,20 @@ namespace TransportPlatform.Modules.TransportScheduling.Infrastructure.Persisten
                         .HasColumnType("character varying(120)")
                         .HasColumnName("origin_city");
 
+                    b.Property<string>("OriginKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("origin_key");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("CompanyId", "OriginCity", "DestinationCity")
-                        .IsUnique();
-
                     b.HasIndex("OriginCity", "DestinationCity");
+
+                    b.HasIndex("CompanyId", "OriginKey", "DestinationKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_routes_company_origin_key_destination_key_active")
+                        .HasFilter("is_active = TRUE");
 
                     b.ToTable("routes", "transport_scheduling");
                 });

@@ -18,6 +18,7 @@ public sealed class FareConfiguration : IEntityTypeConfiguration<Fare>
         builder.Property(fare => fare.ValidTo).HasColumnName("valid_to").HasColumnType("date");
         builder.Property(fare => fare.Price).HasColumnName("price").HasPrecision(10, 2).IsRequired();
         builder.Property(fare => fare.Currency).HasColumnName("currency").HasMaxLength(3).IsRequired();
+        builder.Property(fare => fare.Name).HasColumnName("name").HasMaxLength(60);
         builder.Property(fare => fare.IsActive).HasColumnName("is_active").HasDefaultValue(true).IsRequired();
         builder.HasOne<Route>().WithMany().HasForeignKey(fare => fare.RouteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(fare => new { fare.CompanyId, fare.RouteId, fare.Type, fare.ValidFrom, fare.ValidTo });

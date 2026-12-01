@@ -24,7 +24,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
     public async Task<IActionResult> GetCompany(Guid companyId, CancellationToken cancellationToken)
     {
         var company = await companies.GetCompanyAsync(companyId, cancellationToken);
-        return company is null ? NotFound(Problem(statusCode: 404, title: "Empresa no encontrada.")) : Ok(company);
+        return company is null ? Problem(statusCode: 404, title: "Empresa no encontrada.") : Ok(company);
     }
 
     [HttpPost("companies")]
@@ -59,7 +59,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
         try
         {
             var company = await companies.UpdateCompanyAsync(companyId, request, cancellationToken);
-            return company is null ? NotFound(Problem(statusCode: 404, title: "Empresa no encontrada.")) : Ok(company);
+            return company is null ? Problem(statusCode: 404, title: "Empresa no encontrada.") : Ok(company);
         }
         catch (CatalogValidationException exception) { return Problem(statusCode: 400, title: "Empresa inválida.", detail: exception.Message); }
         catch (CatalogNotFoundException exception) { return Problem(statusCode: 404, title: "Empresa no encontrada.", detail: exception.Message); }
@@ -74,7 +74,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
         try
         {
             var company = await companies.SetCompanyActiveAsync(companyId, request.IsActive, cancellationToken);
-            return company is null ? NotFound(Problem(statusCode: 404, title: "Empresa no encontrada.")) : Ok(company);
+            return company is null ? Problem(statusCode: 404, title: "Empresa no encontrada.") : Ok(company);
         }
         catch (CatalogNotFoundException exception) { return Problem(statusCode: 404, title: "Empresa no encontrada.", detail: exception.Message); }
     }
@@ -93,7 +93,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
         try
         {
             var agency = await staffAccounts.CreateAgencyAsync(companyId, request, cancellationToken);
-            if (agency is null) return NotFound(Problem(statusCode: 404, title: "Empresa no encontrada."));
+            if (agency is null) return Problem(statusCode: 404, title: "Empresa no encontrada.");
             return CreatedAtAction(nameof(GetAgency), new { agencyId = agency.AgencyId }, agency);
         }
         catch (CatalogValidationException exception) { return Problem(statusCode: 400, title: "Agencia inválida.", detail: exception.Message); }
@@ -106,7 +106,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
     public async Task<IActionResult> GetAgency(Guid agencyId, CancellationToken cancellationToken)
     {
         var agency = await companies.GetAgencyAsync(agencyId, cancellationToken);
-        return agency is null ? NotFound(Problem(statusCode: 404, title: "Agencia no encontrada.")) : Ok(agency);
+        return agency is null ? Problem(statusCode: 404, title: "Agencia no encontrada.") : Ok(agency);
     }
 
     [HttpPut("agencies/{agencyId:guid}")]
@@ -119,7 +119,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
         try
         {
             var agency = await companies.UpdateAgencyAsync(agencyId, request, cancellationToken);
-            return agency is null ? NotFound(Problem(statusCode: 404, title: "Agencia no encontrada.")) : Ok(agency);
+            return agency is null ? Problem(statusCode: 404, title: "Agencia no encontrada.") : Ok(agency);
         }
         catch (CatalogValidationException exception) { return Problem(statusCode: 400, title: "Agencia inválida.", detail: exception.Message); }
         catch (CatalogNotFoundException exception) { return Problem(statusCode: 404, title: "Agencia no encontrada.", detail: exception.Message); }
@@ -134,7 +134,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
         try
         {
             var agency = await companies.SetAgencyActiveAsync(agencyId, request.IsActive, cancellationToken);
-            return agency is null ? NotFound(Problem(statusCode: 404, title: "Agencia no encontrada.")) : Ok(agency);
+            return agency is null ? Problem(statusCode: 404, title: "Agencia no encontrada.") : Ok(agency);
         }
         catch (CatalogNotFoundException exception) { return Problem(statusCode: 404, title: "Agencia no encontrada.", detail: exception.Message); }
     }

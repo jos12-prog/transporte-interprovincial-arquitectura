@@ -4,7 +4,9 @@ import type { SeatLayoutPosition } from '@/components/seats/SeatLayoutView';
 
 export interface AgencyRoute { routeId: string; originCity: string; destinationCity: string; isActive: boolean }
 export interface AgencyVehicle { vehicleId: string; vehicleModelId: string; plate: string; displayName: string; vehicleModelName: string; isActive: boolean; seatLayout?: SeatLayoutPosition[] }
-export interface AgencyFare { fareId: string; routeId: string; type: 'Base' | 'Special'; validFrom: string; validTo: string | null; price: number; currency: string; isActive: boolean }
+export interface AgencyFare { fareId: string; routeId: string; type: 'Base' | 'Special'; validFrom: string; validTo: string | null; price: number; currency: string; isActive: boolean; name?: string | null; vehicleCountOfTripsToReprice?: number }
+export interface TripBatchItem { serviceDate: string; localDepartureTime: string; departureAtUtc: string; arrivalAtUtc: string; tripId: string | null; omittedReason: string | null }
+export interface TripBatchPreview { dryRun: boolean; candidates: TripBatchItem[]; created: TripBatchItem[]; skipped: TripBatchItem[] }
 export interface AgencyTrip { tripId: string; routeId: string; vehicleId: string; origin: string; destination: string; vehicleDisplayName: string; vehicleModelName: string; departureAtUtc: string; arrivalAtUtc: string; price: number; currency: string; status: 'Scheduled' | 'Cancelled' }
 export interface AgencyVehicleModel { vehicleModelId: string; name: string; category: string | null; capacity: number; isActive: boolean; seats: Array<{ number: number; floor: number; row: number | null; column: number | null }> }
 
@@ -32,8 +34,9 @@ export const agencyCatalogApi = {
   updateVehicle: (s: AuthSession, a: string, id: string, body: { plate: string; displayName: string; vehicleModelId: string }) => request<AgencyVehicle>(s, a, `/vehicles/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   setVehicleActive: (s: AuthSession, a: string, id: string, isActive: boolean) => request<AgencyVehicle>(s, a, `/vehicles/${id}/active`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
   scheduleTrip: (s: AuthSession, a: string, body: { routeId: string; vehicleId: string; departureAtUtc: string; arrivalAtUtc: string }) => request<AgencyTrip>(s, a, '/trips', { method: 'POST', body: JSON.stringify(body) }),
-  createFare: (s: AuthSession, a: string, routeId: string, body: { type: string; validFrom: string; validTo: string | null; price: number; currency: string }) => request<AgencyFare>(s, a, `/routes/${routeId}/fares`, { method: 'POST', body: JSON.stringify(body) }),
-  updateFare: (s: AuthSession, a: string, routeId: string, fareId: string, body: { type: string; validFrom: string; validTo: string | null; price: number; currency: string }) => request<AgencyFare>(s, a, `/routes/${routeId}/fares/${fareId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  scheduleTripsBatch: (s: AuthSession, a: string, body: { routeId: string; vehicleId: string; fromDate: string; toDate: string; weekdays: number[]; departureTimes: string[]; durationMinutes: number; dryRun: boolean }) => request<TripBatchPreview>(s, a, '/trips/batch', { method: 'POST', body: JSON.stringify(body) }),
+  createFare: (s: AuthSession, a: string, routeId: string, body: { type: string; validFrom: string; validTo: string | null; price: number; currency: string; name: string | null }) => request<AgencyFare>(s, a, `/routes/${routeId}/fares`, { method: 'POST', body: JSON.stringify(body) }),
+  updateFare: (s: AuthSession, a: string, routeId: string, fareId: string, body: { type: string; validFrom: string; validTo: string | null; price: number; currency: string; name: string | null }) => request<AgencyFare>(s, a, `/routes/${routeId}/fares/${fareId}`, { method: 'PUT', body: JSON.stringify(body) }),
   setFareActive: (s: AuthSession, a: string, routeId: string, fareId: string, isActive: boolean) => request<AgencyFare>(s, a, `/routes/${routeId}/fares/${fareId}/active`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
   cancelTrip: (s: AuthSession, a: string, id: string) => request<AgencyTrip>(s, a, `/trips/${id}/cancel`, { method: 'POST' }),
 };

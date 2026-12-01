@@ -72,6 +72,16 @@ describe('platform administration HTTP contract', () => {
     });
     expect(deactivatedModel.status).toBe(200);
     expect((await deactivatedModel.json()).isActive).toBe(false);
+    const deleteUnusedModel = await fetch(`${baseUrl}/api/v1/admin/vehicle-models/${model.vehicleModelId}`, { method: 'DELETE', headers });
+    expect(deleteUnusedModel.status).toBe(204);
+    const listedModels = await fetch(`${baseUrl}/api/v1/admin/vehicle-models`, { headers });
+    expect(listedModels.status).toBe(200);
+    const inUseModel = (await listedModels.json() as Array<{ vehicleModelId: string; isInUse: boolean; vehicleCount?: number }>).find(item => item.isInUse || (item.vehicleCount ?? 0) > 0);
+    expect(inUseModel).toBeDefined();
+    const deleteInUseModel = await fetch(`${baseUrl}/api/v1/admin/vehicle-models/${inUseModel!.vehicleModelId}`, { method: 'DELETE', headers });
+    expect(deleteInUseModel.status).toBe(409);
+    expect(deleteInUseModel.headers.get('content-type')).toContain('application/problem+json');
+    expect(await deleteInUseModel.json()).toHaveProperty('vehicleCount');
 
     const finalCompanyDeactivation = await fetch(`${baseUrl}/api/v1/admin/companies/${company.companyId}/status`, {
       method: 'PATCH', headers, body: JSON.stringify({ isActive: false }),

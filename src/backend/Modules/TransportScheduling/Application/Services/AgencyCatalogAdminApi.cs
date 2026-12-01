@@ -11,7 +11,9 @@ public sealed class AgencyCatalogAdminApi(
     IAgencyScopeValidator scopeValidator,
     IVehicleModelAdministrationRepository models,
     ITripSchedulingCoordinator coordinator,
-    IQueriesReportsCacheControl cacheControl) : IAgencyCatalogAdminApi
+    IQueriesReportsCacheControl cacheControl,
+    TimeProvider? timeProvider = null,
+    IFareChangeCoordinator? fareChangeCoordinator = null) : IAgencyCatalogAdminApi
 {
     public async Task<IReadOnlyList<RouteAdminDto>> GetRoutesAsync(AdminAgencyScope scope, CancellationToken ct = default) =>
         (await new GetRoutesUseCase(repository, scopeValidator).ExecuteAsync(Map(scope), ct)).Select(ToDto).ToArray();
@@ -38,11 +40,11 @@ public sealed class AgencyCatalogAdminApi(
     public async Task<IReadOnlyList<FareAdminDto>> GetFaresAsync(Guid routeId, AdminAgencyScope scope, CancellationToken ct = default) =>
         (await new GetFaresUseCase(repository, scopeValidator).ExecuteAsync(routeId, Map(scope), ct)).Select(ToDto).ToArray();
     public async Task<FareAdminDto> CreateFareAsync(Guid routeId, SaveFareRequest request, AdminAgencyScope scope, CancellationToken ct = default)
-    { var fare = await new SaveFareUseCase(repository, scopeValidator).ExecuteAsync(routeId, null, Map(scope), FareInput(request), ct); await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare); }
+    { var useCase = new SaveFareUseCase(repository, scopeValidator, fareChangeCoordinator: fareChangeCoordinator); var fare = await useCase.ExecuteAsync(routeId, null, Map(scope), FareInput(request), ct); if (fareChangeCoordinator is null) await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare, useCase.TripsRepriced); }
     public async Task<FareAdminDto?> UpdateFareAsync(Guid routeId, Guid id, SaveFareRequest request, AdminAgencyScope scope, CancellationToken ct = default)
-    { var fare = await new SaveFareUseCase(repository, scopeValidator).ExecuteAsync(routeId, id, Map(scope), FareInput(request), ct); if (fare is null) return null; await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare); }
+    { var useCase = new SaveFareUseCase(repository, scopeValidator, fareChangeCoordinator: fareChangeCoordinator); var fare = await useCase.ExecuteAsync(routeId, id, Map(scope), FareInput(request), ct); if (fare is null) return null; if (fareChangeCoordinator is null) await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare, useCase.TripsRepriced); }
     public async Task<FareAdminDto?> SetFareActiveAsync(Guid routeId, Guid id, bool active, AdminAgencyScope scope, CancellationToken ct = default)
-    { var fare = await new SetFareActiveUseCase(repository, scopeValidator).ExecuteAsync(routeId, id, Map(scope), active, ct); if (fare is null) return null; await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare); }
+    { var useCase = new SetFareActiveUseCase(repository, scopeValidator, fareChangeCoordinator); var fare = await useCase.ExecuteAsync(routeId, id, Map(scope), active, ct); if (fare is null) return null; if (fareChangeCoordinator is null) await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(fare, useCase.TripsRepriced); }
 
     public async Task<IReadOnlyList<TripAdminDto>> GetTripsAsync(AdminAgencyScope scope, CancellationToken ct = default) =>
         (await new GetTripsUseCase(repository, scopeValidator).ExecuteAsync(Map(scope), ct)).Select(ToDto).ToArray();
@@ -50,6 +52,22 @@ public sealed class AgencyCatalogAdminApi(
     { var trip = await new ScheduleTripUseCase(repository, scopeValidator, models, coordinator).ExecuteAsync(Map(scope), new(request.RouteId, request.VehicleId, request.DepartureAtUtc, request.ArrivalAtUtc), ct); await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(trip); }
     public async Task<TripAdminDto?> CancelTripAsync(Guid id, AdminAgencyScope scope, CancellationToken ct = default)
     { var trip = await new CancelTripUseCase(repository, scopeValidator, coordinator).ExecuteAsync(id, Map(scope), ct); await cacheControl.InvalidateTripSearchAsync(ct); return ToDto(trip); }
+
+    public async Task<ScheduleTripBatchResponse> ScheduleTripsBatchAsync(ScheduleTripBatchRequest request, AdminAgencyScope scope, CancellationToken ct = default)
+    {
+        var result = await new ScheduleTripsBatchUseCase(repository, scopeValidator, models, coordinator, cacheControl, timeProvider)
+            .ExecuteAsync(Map(scope), new(request.RouteId, request.VehicleId, request.FromDate, request.ToDate,
+                request.Weekdays.Select(day => (DayOfWeek)day).ToArray(), ParseDepartureTimes(request.DepartureTimes), request.DurationMinutes, request.DryRun), ct);
+        return new(result.DryRun, result.Candidates.Select(ToBatchDto).ToArray(), result.Created.Select(ToBatchDto).ToArray(), result.Skipped.Select(ToBatchDto).ToArray());
+    }
+
+    // HTML <input type="time"> y la UI envían "HH:mm"; System.Text.Json de .NET 8 exige "HH:mm:ss" para TimeOnly.
+    private static TimeOnly[] ParseDepartureTimes(IReadOnlyCollection<string>? values) =>
+        (values ?? Array.Empty<string>()).Select(value =>
+            TimeOnly.TryParseExact(value?.Trim(), new[] { "HH:mm", "HH:mm:ss" }, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var time)
+                ? time
+                : throw new AgencyCatalogValidationException($"Invalid departure time '{value}'. Use HH:mm.")).ToArray();
 
     private async Task<IReadOnlyList<VehicleAdminDto>> ToVehicleDtos(IReadOnlyList<Vehicle> items, CancellationToken ct)
     {
@@ -63,8 +81,9 @@ public sealed class AgencyCatalogAdminApi(
         }).ToArray();
     }
     private static AgencyOperationScope Map(AdminAgencyScope x) => new(x.CompanyId, x.AgencyId);
-    private static SaveFareInput FareInput(SaveFareRequest x) => new(Enum.Parse<FareType>(x.Type, true), x.ValidFrom, x.ValidTo, x.Price, x.Currency);
+    private static SaveFareInput FareInput(SaveFareRequest x) => new(Enum.Parse<FareType>(x.Type, true), x.ValidFrom, x.ValidTo, x.Price, x.Currency, x.Name);
     private static RouteAdminDto ToDto(Route x) => new(x.Id, x.CompanyId, x.OriginCity, x.DestinationCity, x.IsActive);
-    private static FareAdminDto ToDto(Fare x) => new(x.Id, x.CompanyId, x.RouteId, x.Type.ToString(), x.ValidFrom, x.ValidTo, x.Price, x.Currency, x.IsActive);
+    private static FareAdminDto ToDto(Fare x, int tripsRepriced = 0) => new(x.Id, x.CompanyId, x.RouteId, x.Type.ToString(), x.ValidFrom, x.ValidTo, x.Price, x.Currency, x.IsActive, x.Name, tripsRepriced);
     private static TripAdminDto ToDto(Trip x) => new(x.Id, x.CompanyId, x.AgencyId, x.RouteId, x.VehicleId, x.OriginCitySnapshot, x.DestinationCitySnapshot, x.VehicleDisplayNameSnapshot, x.VehicleModelNameSnapshot, x.DepartureAtUtc, x.ArrivalAtUtc, x.Price, x.Currency, x.Status.ToString());
+    private static TripBatchItemDto ToBatchDto(TripBatchItem x) => new(x.ServiceDate, x.DepartureTime, x.DepartureAtUtc, x.ArrivalAtUtc, x.TripId, x.OmittedReason);
 }

@@ -97,6 +97,23 @@ describe('AgencyCatalogPage', () => {
     expect(screen.getByRole('button', { name: 'Lista' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('offers the exact weekday and Lima date-range shortcuts for recurring schedules', async () => {
+    renderCatalog('trips');
+    fireEvent.click(await screen.findByRole('button', { name: /Programar viaje/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Horario recurrente' }));
+    expect(screen.getByRole('button', { name: 'Todos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lun–Vie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Esta semana' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Este mes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Próximo mes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mes' }));
+    const from = screen.getByLabelText('Desde') as HTMLInputElement;
+    const to = screen.getByLabelText('Hasta') as HTMLInputElement;
+    expect(from.value).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(to.value).toMatch(/^\d{4}-\d{2}-(28|29|30|31)$/);
+    expect(to.value.slice(0, 7)).toBe(from.value.slice(0, 7));
+  });
+
   it('loads fares for every route without requiring prior route selection', async () => {
     jest.mocked(agencyCatalogApi.routes).mockResolvedValue([
       { routeId: 'r1', originCity: 'Ayacucho', destinationCity: 'Lima', isActive: true },
@@ -104,8 +121,8 @@ describe('AgencyCatalogPage', () => {
     ]);
     jest.mocked(agencyCatalogApi.fares).mockImplementation(async (_session, _agency, routeId) => routeId === 'r1' ? [{ fareId: 'f1', routeId: 'r1', type: 'Base', validFrom: '2026-11-01', validTo: null, price: 75, currency: 'PEN', isActive: true }] : []);
     renderCatalog('fares');
-    expect(await screen.findByText('Ayacucho → Lima')).toBeInTheDocument();
-    expect(screen.getByText('Huanta → Ayacucho')).toBeInTheDocument();
+    expect(await screen.findByText('Ayacucho – Lima')).toBeInTheDocument();
+    expect(screen.getByText('Huanta – Ayacucho')).toBeInTheDocument();
     expect(screen.getByText('S/ 75.00')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Estado' })).toBeInTheDocument();
     const priceCell = screen.getByText('S/ 75.00').closest('td');
@@ -116,16 +133,17 @@ describe('AgencyCatalogPage', () => {
     expect(screen.getByText('Andes Express · tarifas de la empresa')).toBeInTheDocument();
   });
 
-  it('shows company breadcrumbs and uses only an accessible switch for route status', async () => {
+  it('shows company breadcrumbs and exposes route status with row actions', async () => {
     jest.mocked(agencyCatalogApi.routes).mockResolvedValue([
       { routeId: 'r1', originCity: 'Ayacucho', destinationCity: 'Lima', isActive: true },
       { routeId: 'r2', originCity: 'Huanta', destinationCity: 'Ayacucho', isActive: false },
     ]);
     renderCatalog('routes');
-    expect(await screen.findByText('Ayacucho → Lima')).toBeInTheDocument();
+    expect(await screen.findByText('Ayacucho – Lima')).toBeInTheDocument();
     expect(screen.getByText('Andes Express · rutas de la empresa')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Desactivar ruta Ayacucho → Lima' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('switch', { name: 'Activar ruta Huanta → Ayacucho' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Desactivar Ayacucho – Lima/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Activar Huanta – Ayacucho/ })).toHaveLength(1);
     expect(screen.getByText('Activo').closest('span')?.querySelector('svg')).toBeInTheDocument();
     expect(screen.getByText('Inactivo').closest('span')?.querySelector('svg')).toBeInTheDocument();
   });

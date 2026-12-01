@@ -270,6 +270,21 @@
       "key": "providerPaymentId",
       "type": "string",
       "value": ""
+    },
+    {
+      "key": "batchDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "batchWeekday",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "specialFareDate",
+      "value": "",
+      "type": "string"
     }
   ],
   "event": [
@@ -2819,6 +2834,156 @@
           ]
         },
         {
+          "name": "57 — Preview de horario recurrente (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{catalogRouteId}}\",\"vehicleId\":\"{{catalogVehicleId}}\",\"fromDate\":\"{{batchDate}}\",\"toDate\":\"{{batchDate}}\",\"weekdays\":[{{batchWeekday}}],\"departureTimes\":[\"18:00\"],\"durationMinutes\":60,\"dryRun\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/trips/batch"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El sandbox de Newman no incluye la API de internacionalización; Perú usa UTC-5 fijo (sin horario de verano).",
+                  "const limaDate = (days) => new Date(Date.now() - 5 * 3600000 + days * 86400000).toISOString().slice(0, 10);",
+                  "const date = limaDate(4);",
+                  "pm.collectionVariables.set('batchDate', date);",
+                  "pm.collectionVariables.set('batchWeekday', String(new Date(`${date}T12:00:00Z`).getUTCDay()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Preview del lote devuelve HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Preview no crea viajes y contiene candidatos', function () { const body = pm.response.json(); pm.expect(body.dryRun).to.eql(true); pm.expect(body.candidates.length).to.be.greaterThan(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "58 — Confirmar horario recurrente (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{catalogRouteId}}\",\"vehicleId\":\"{{catalogVehicleId}}\",\"fromDate\":\"{{batchDate}}\",\"toDate\":\"{{batchDate}}\",\"weekdays\":[{{batchWeekday}}],\"departureTimes\":[\"18:00\"],\"durationMinutes\":60,\"dryRun\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/trips/batch"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Confirmación del lote devuelve HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Crea el viaje del lote', function () { const body = pm.response.json(); pm.expect(body.dryRun).to.eql(false); pm.expect(body.created.length).to.be.greaterThan(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "59 — Tarifa especial nombrada (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\":\"Special\",\"name\":\"[Prueba] Feriado\",\"validFrom\":\"{{specialFareDate}}\",\"validTo\":\"{{specialFareDate}}\",\"price\":95,\"currency\":\"PEN\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/routes/{{catalogRouteId}}/fares"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El sandbox de Newman no incluye la API de internacionalización; Perú usa UTC-5 fijo (sin horario de verano).",
+                  "const limaDate = (days) => new Date(Date.now() - 5 * 3600000 + days * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('specialFareDate', limaDate(5));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tarifa especial con nombre devuelve 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Conserva el nombre especial', function () { pm.expect(pm.response.json().name).to.include('[Prueba]'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "43 — Desactivar vehículo de prueba (200)",
           "request": {
             "body": {
@@ -4036,6 +4201,81 @@
             ],
             "method": "GET"
           }
+        }
+      ]
+    },
+    {
+      "name": "Mejoras de operaciones administrativas",
+      "item": [
+        {
+          "name": "55 — Dashboard agencia (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dashboard devuelve HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Incluye salidas y alertas', function () { const body = pm.response.json(); pm.expect(body).to.have.property('upcomingTrips'); pm.expect(body).to.have.property('alerts'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "56 — Ruta normalizada duplicada (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"originCity\":\"{{catalogOrigin}}\",\"destinationCity\":\"{{catalogDestination}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/routes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ruta normalizada duplicada devuelve 409 ProblemDetails', function () { pm.response.to.have.status(409); pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

@@ -9,6 +9,7 @@ import {
   getPlatformAgencies,
   getPlatformCompanies,
   getVehicleModels,
+  deleteVehicleModel,
   savePlatformAgency,
   savePlatformCompany,
   saveVehicleModel,
@@ -162,6 +163,10 @@ export function PlatformAdminPage() {
     else void perform(action, 'Modelo activado.');
   }
 
+  function deleteModel(model: VehicleModelAdmin) {
+    setConfirmation({ title: `¿Eliminar modelo ${model.name}?`, consequence: 'El modelo se eliminará permanentemente porque no tiene vehículos asociados.', confirmLabel: 'Eliminar', operation: async () => { await deleteVehicleModel(token, model.vehicleModelId); await load(); }, pending: false });
+  }
+
   async function perform(action: () => Promise<void>, successMessage = 'Cambios guardados.') {
     setSaving(true);
     setError('');
@@ -260,7 +265,7 @@ export function PlatformAdminPage() {
       {loading ? <div role="status" className="grid gap-4 md:grid-cols-2"><div className="h-32 animate-pulse rounded-card bg-neutral-100" /><div className="h-32 animate-pulse rounded-card bg-neutral-100" /></div> : null}
       {!loading && section === 'companies' ? <CompaniesSection companies={companies} agencies={agencies} edit={companyEdit} open={drawerKind === 'companies'} saving={saving} onEdit={startCompanyEdit} onToggle={toggleCompany} onSubmit={submitCompany} onCancel={closeDrawer} /> : null}
       {!loading && section === 'agencies' ? <AgenciesSection companies={companies} agencies={agencies} selectedCompanyId={selectedCompanyId} edit={agencyEdit} open={drawerKind === 'agencies'} saving={saving} onEdit={startAgencyEdit} onToggle={toggleAgency} onSubmit={submitAgency} onCancel={closeDrawer} onSelectCompany={setSelectedCompanyId} /> : null}
-      {!loading && section === 'models' ? <ModelsSection models={models} edit={modelEdit} open={drawerKind === 'models'} seats={seatLayout} saving={saving} seatTool={seatTool} selectedFloor={selectedFloor} rows={modelEdit ? undefined : editorRows} columns={modelEdit ? undefined : editorColumns} onAddRow={() => setEditorRows(rows => rows + 1)} onRemoveRow={removeEditorRow} onAddColumn={() => setEditorColumns(columns => columns + 1)} onRemoveColumn={removeEditorColumn} onSelectTool={setSeatTool} onSelectFloor={setSelectedFloor} onEdit={startModelEdit} onToggle={toggleModel} onCellAction={applySeatTool} onSubmit={submitModel} onCancel={closeDrawer} /> : null}
+      {!loading && section === 'models' ? <ModelsSection models={models} edit={modelEdit} open={drawerKind === 'models'} seats={seatLayout} saving={saving} seatTool={seatTool} selectedFloor={selectedFloor} rows={modelEdit ? undefined : editorRows} columns={modelEdit ? undefined : editorColumns} onAddRow={() => setEditorRows(rows => rows + 1)} onRemoveRow={removeEditorRow} onAddColumn={() => setEditorColumns(columns => columns + 1)} onRemoveColumn={removeEditorColumn} onSelectTool={setSeatTool} onSelectFloor={setSelectedFloor} onEdit={startModelEdit} onToggle={toggleModel} onDelete={deleteModel} onCellAction={applySeatTool} onSubmit={submitModel} onCancel={closeDrawer} /> : null}
       {confirmation ? <ConfirmDialog open title={confirmation.title} consequence={confirmation.consequence} confirmLabel={confirmation.confirmLabel} pending={confirmation.pending} error={confirmation.error} onConfirm={() => void confirmAction()} onCancel={() => setConfirmation(null)} /> : null}
       {temporaryPassword ? <TemporaryPasswordDialog password={temporaryPassword} onCopied={() => setTemporaryPassword('')} /> : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} /> : null}
@@ -294,11 +299,12 @@ function AgenciesSection({ companies, agencies, selectedCompanyId, edit, open, s
   </>;
 }
 
-function ModelsSection({ models, edit, open, seats, saving, seatTool, selectedFloor, rows, columns, onAddRow, onRemoveRow, onAddColumn, onRemoveColumn, onSelectTool, onSelectFloor, onEdit, onToggle, onCellAction, onSubmit, onCancel }: {
+function ModelsSection({ models, edit, open, seats, saving, seatTool, selectedFloor, rows, columns, onAddRow, onRemoveRow, onAddColumn, onRemoveColumn, onSelectTool, onSelectFloor, onEdit, onToggle, onDelete, onCellAction, onSubmit, onCancel }: {
   models: VehicleModelAdmin[]; edit: VehicleModelAdmin | null; open: boolean; seats: SeatPositionAdmin[]; saving: boolean; seatTool: SeatCellTool; selectedFloor: number;
   rows?: number; columns?: number; onAddRow: () => void; onRemoveRow: () => void; onAddColumn: () => void; onRemoveColumn: () => void;
   onSelectTool: (tool: SeatCellTool) => void; onSelectFloor: (floor: number) => void; onEdit: (model: VehicleModelAdmin) => void;
   onToggle: (model: VehicleModelAdmin) => void; onCellAction: (cell: SeatLayoutCell) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onCancel: () => void;
+  onDelete: (model: VehicleModelAdmin) => void;
 }) {
   const [draftName, setDraftName] = useState(edit?.name ?? '');
   useEffect(() => { setDraftName(edit?.name ?? ''); }, [edit?.vehicleModelId, edit?.name]);
@@ -309,8 +315,8 @@ function ModelsSection({ models, edit, open, seats, saving, seatTool, selectedFl
     <div className="grid gap-4 md:grid-cols-2">{orderedModels.map(model => <article key={model.vehicleModelId} className="flex flex-col rounded-card border border-neutral-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-neutral-900">{model.name}</h2><p className="mt-1 text-sm text-neutral-500">{model.category ?? 'Sin categoría'}</p></div><RowStatusBadge status={model.isActive ? 'active' : 'inactive'} /></div>
       <div className="my-4 overflow-x-auto rounded-card border border-neutral-100 bg-neutral-50 p-3"><SeatLayoutView seats={model.seats} modelName={model.name} compact ariaLabel={`Plano de ${model.name}`} /></div>
-      <p className="text-sm text-neutral-600">{model.capacity} asientos · {model.isInUse ? 'En uso' : 'Sin vehículos asociados'}</p>
-      <div className="mt-auto flex justify-end pt-4"><RowActions name={`modelo ${model.name}`} disabled={saving} actions={[{ id: 'edit', label: 'Editar', onSelect: () => onEdit(model) }, ...(model.isActive ? [{ id: 'deactivate' as const, label: 'Desactivar', onSelect: () => onToggle(model) }] : [{ id: 'activate' as const, label: 'Activar', onSelect: () => onToggle(model) }])]} /></div>
+      <p className="text-sm text-neutral-600">{model.capacity} asientos · {(model.vehicleCount ?? (model.isInUse ? 1 : 0)) > 0 ? `En uso por ${model.vehicleCount ?? 1} vehículos` : 'Sin vehículos asociados'}</p>
+      <div className="mt-auto flex justify-end pt-4"><RowActions name={`modelo ${model.name}`} disabled={saving} actions={[{ id: 'edit', label: 'Editar', onSelect: () => onEdit(model) }, ...(model.isActive ? [{ id: 'deactivate' as const, label: 'Desactivar', onSelect: () => onToggle(model) }] : [{ id: 'activate' as const, label: 'Activar', onSelect: () => onToggle(model) }]), ...((model.vehicleCount ?? (model.isInUse ? 1 : 0)) === 0 ? [{ id: 'delete' as const, label: 'Eliminar', onSelect: () => onDelete(model) }] : [])]} /></div>
     </article>)}{models.length === 0 ? <div className="md:col-span-2"><EmptyState text="Aún no hay modelos registrados." /></div> : null}</div>
     {open ? <AdminDrawer onClose={onCancel} title={edit ? 'Editar modelo de vehículo' : 'Nuevo modelo de vehículo'}><form key={edit?.vehicleModelId ?? 'new-model'} onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
       <div className="drawer-body">

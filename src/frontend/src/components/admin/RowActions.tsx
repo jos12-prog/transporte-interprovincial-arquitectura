@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Ban, CircleCheck, CircleX, CircleMinus, Clock, Pencil } from 'lucide-react';
+import { Ban, CircleCheck, CircleX, CircleMinus, Clock, Pencil, Trash2 } from 'lucide-react';
 
 export type RowAction = {
-  id: 'edit' | 'activate' | 'deactivate' | 'cancel';
+  id: 'edit' | 'activate' | 'deactivate' | 'cancel' | 'delete';
   label: string;
   onSelect: () => void;
 };
@@ -12,6 +12,7 @@ const actionIcons = {
   activate: CircleCheck,
   deactivate: Ban,
   cancel: CircleX,
+  delete: Trash2,
 } as const;
 
 export function RowActions({ name, actions, disabled = false }: { name: string; actions: RowAction[]; disabled?: boolean }) {
@@ -102,7 +103,7 @@ export function Toast({ message, tone, onClose }: { message: string; tone: 'succ
   </div>;
 }
 
-export function AdminDrawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function SidePanel({ title, onClose, children, footer, bodyClassName = '' }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; bodyClassName?: string }) {
   const dialog = useRef<HTMLElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -125,9 +126,11 @@ export function AdminDrawer({ title, onClose, children }: { title: string; onClo
     <button aria-label="Cerrar" className="fixed inset-0 bg-[rgba(10,24,22,.45)]" onClick={onClose} type="button" />
     <aside aria-labelledby="admin-drawer-title" aria-modal="true" className="drawer fixed inset-y-0 right-0 z-[51] flex w-full flex-col bg-white shadow-[-24px_0_48px_rgba(17,27,25,.16)] sm:max-w-[480px]" ref={dialog} role="dialog" tabIndex={-1}>
       <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-5"><h2 className="text-lg font-semibold text-neutral-900" id="admin-drawer-title">{title}</h2><button aria-label="Cerrar" className="grid h-8 w-8 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-100" onClick={onClose} type="button">×</button></div>
-      {children}
+      {footer ? <><div className={`drawer-body ${bodyClassName}`}>{children}</div><div className="drawer-foot">{footer}</div></> : children}
     </aside>
   </div>;
 }
+
+export const AdminDrawer = SidePanel;
 
 export type ConfirmRequest = { title: string; consequence: string; confirmLabel: string; operation: () => Promise<void> };

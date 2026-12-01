@@ -5,8 +5,14 @@ namespace TransportPlatform.Modules.TransportScheduling.Application.Contracts;
 
 public sealed record SaveRouteInput(string OriginCity, string DestinationCity);
 public sealed record SaveVehicleInput(string Plate, string DisplayName, Guid VehicleModelId);
-public sealed record SaveFareInput(FareType Type, DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency = "PEN");
+public sealed record SaveFareInput(FareType Type, DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency = "PEN", string? Name = null);
 public sealed record ScheduleTripInput(Guid RouteId, Guid VehicleId, DateTimeOffset DepartureAtUtc, DateTimeOffset ArrivalAtUtc);
+public sealed record ScheduleTripBatchInput(Guid RouteId, Guid VehicleId, DateOnly FromDate, DateOnly ToDate,
+    IReadOnlyCollection<DayOfWeek> Weekdays, IReadOnlyCollection<TimeOnly> DepartureTimes, int DurationMinutes, bool DryRun);
+public sealed record TripBatchItem(DateOnly ServiceDate, TimeOnly DepartureTime, DateTimeOffset DepartureAtUtc,
+    DateTimeOffset ArrivalAtUtc, string? OmittedReason = null, Guid? TripId = null);
+public sealed record ScheduleTripBatchResult(bool DryRun, IReadOnlyList<TripBatchItem> Candidates,
+    IReadOnlyList<TripBatchItem> Created, IReadOnlyList<TripBatchItem> Skipped);
 
 public sealed record AgencyOperationScope(Guid CompanyId, Guid AgencyId);
 
@@ -20,6 +26,7 @@ public interface IAgencyCatalogRepository
     Task<IReadOnlyList<Route>> GetRoutesAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<Route?> GetRouteAsync(Guid routeId, Guid companyId, CancellationToken cancellationToken = default);
     Task<bool> RouteExistsAsync(Guid routeId, Guid companyId, CancellationToken cancellationToken = default);
+    Task<bool> RouteKeyExistsAsync(Guid companyId, string originKey, string destinationKey, Guid? excludingRouteId = null, CancellationToken cancellationToken = default);
     Task AddRouteAsync(Route route, CancellationToken cancellationToken = default);
     Task SaveRouteAsync(Route route, CancellationToken cancellationToken = default);
 
@@ -50,4 +57,15 @@ public interface ITripSchedulingCoordinator
 {
     Task CreateTripWithSeatsAsync(Trip trip, SeatLayout layout, CancellationToken cancellationToken = default);
     Task<bool> CancelTripAndReleaseHoldsAsync(Trip trip, CancellationToken cancellationToken = default);
+}
+
+public interface ITripFareRepricingCoordinator
+{
+    Task<int> RepriceFutureTripsAsync(Guid companyId, Guid routeId, CancellationToken cancellationToken = default);
+}
+
+public interface IFareChangeCoordinator
+{
+    Task<int> SaveAndRepriceAsync(Guid companyId, Guid routeId, IReadOnlyCollection<Fare> fareChanges,
+        CancellationToken cancellationToken = default);
 }

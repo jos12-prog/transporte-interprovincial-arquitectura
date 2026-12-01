@@ -15,6 +15,7 @@ public sealed class SaveRouteUseCase(IAgencyCatalogRepository repository, IAgenc
         if (routeId is null)
         {
             var route = new Route(Guid.NewGuid(), scope.CompanyId, input.OriginCity, input.DestinationCity);
+            await EnsureUniqueAsync(repository, route, null, cancellationToken);
             await repository.AddRouteAsync(route, cancellationToken);
             return route;
         }
@@ -23,8 +24,17 @@ public sealed class SaveRouteUseCase(IAgencyCatalogRepository repository, IAgenc
             ?? throw new AgencyCatalogNotFoundException("Route was not found.");
         try { existing.Update(input.OriginCity, input.DestinationCity); }
         catch (ArgumentException exception) { throw new AgencyCatalogValidationException(exception.Message); }
+        await EnsureUniqueAsync(repository, existing, existing.Id, cancellationToken);
         await repository.SaveRouteAsync(existing, cancellationToken);
         return existing;
+    }
+
+    internal static async Task EnsureUniqueAsync(IAgencyCatalogRepository repository, Route route, Guid? excludingId, CancellationToken cancellationToken)
+    {
+        if (await repository.RouteKeyExistsAsync(route.CompanyId,
+                CityNameNormalizer.ComparisonKey(route.OriginCity),
+                CityNameNormalizer.ComparisonKey(route.DestinationCity), excludingId, cancellationToken))
+            throw new AgencyCatalogConflictException("Esta ruta ya existe.");
     }
 }
 
@@ -35,6 +45,7 @@ public sealed class SetRouteActiveUseCase(IAgencyCatalogRepository repository, I
         await AgencyCatalogUseCaseSupport.ValidateScopeAsync(scope, scopeValidator, cancellationToken);
         var route = await repository.GetRouteAsync(routeId, scope.CompanyId, cancellationToken)
             ?? throw new AgencyCatalogNotFoundException("Route was not found.");
+        if (isActive) await SaveRouteUseCase.EnsureUniqueAsync(repository, route, route.Id, cancellationToken);
         route.SetActive(isActive);
         await repository.SaveRouteAsync(route, cancellationToken);
         return route;

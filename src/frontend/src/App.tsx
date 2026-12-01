@@ -17,6 +17,7 @@ import { PassengerHelpPage } from '@/pages/PassengerHelpPage';
 import { SessionExpiryBoundary } from '@/auth/SessionExpiryBoundary';
 import { StaffAccountsPage } from '@/pages/admin/StaffAccountsPage';
 import { AgencyAgentsPage } from '@/pages/admin/AgencyAgentsPage';
+import { AgencyDashboardPage } from '@/pages/admin/AgencyDashboardPage';
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage';
 
 export function AppRoutes() {
@@ -54,7 +55,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<RequireRole allowed={['agency_admin']} />}>
         <Route path="/admin-agencia" element={<StaffShell role="Administrador de Agencia" />}>
-          <Route index element={<AgencyCatalogPage section="routes" />} />
+          <Route index element={<AgencyDashboardPage />} />
           <Route path="rutas" element={<AgencyCatalogPage section="routes" />} />
           <Route path="vehiculos" element={<AgencyCatalogPage section="vehicles" />} />
           <Route path="viajes" element={<AgencyCatalogPage section="trips" />} />

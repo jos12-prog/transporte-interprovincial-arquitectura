@@ -30,6 +30,9 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+.drawer-body { min-height: 0; flex: 1; overflow-y: auto; padding: 24px; }
+.drawer-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e5e7eb; background: #fff; padding: 16px 24px; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-auth-enter { animation-name: auth-fade !important; }
   .animate-menu-in { animation: none !important; }

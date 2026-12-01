@@ -13,13 +13,20 @@ public sealed record VehicleAdminDto(Guid VehicleId, Guid CompanyId, Guid Agency
 public sealed record SaveVehicleRequest(string Plate, string DisplayName, Guid VehicleModelId);
 
 public sealed record FareAdminDto(Guid FareId, Guid CompanyId, Guid RouteId, string Type,
-    DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency, bool IsActive);
-public sealed record SaveFareRequest(string Type, DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency = "PEN");
+    DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency, bool IsActive, string? Name = null,
+    int VehicleCountOfTripsToReprice = 0);
+public sealed record SaveFareRequest(string Type, DateOnly ValidFrom, DateOnly? ValidTo, decimal Price, string Currency = "PEN", string? Name = null);
 
 public sealed record TripAdminDto(Guid TripId, Guid CompanyId, Guid AgencyId, Guid RouteId, Guid VehicleId,
     string Origin, string Destination, string VehicleDisplayName, string VehicleModelName,
     DateTimeOffset DepartureAtUtc, DateTimeOffset ArrivalAtUtc, decimal Price, string Currency, string Status);
 public sealed record ScheduleTripRequest(Guid RouteId, Guid VehicleId, DateTimeOffset DepartureAtUtc, DateTimeOffset ArrivalAtUtc);
+public sealed record ScheduleTripBatchRequest(Guid RouteId, Guid VehicleId, DateOnly FromDate, DateOnly ToDate,
+    IReadOnlyCollection<int> Weekdays, IReadOnlyCollection<string> DepartureTimes, int DurationMinutes, bool DryRun);
+public sealed record TripBatchItemDto(DateOnly ServiceDate, TimeOnly LocalDepartureTime, DateTimeOffset DepartureAtUtc,
+    DateTimeOffset ArrivalAtUtc, Guid? TripId, string? OmittedReason);
+public sealed record ScheduleTripBatchResponse(bool DryRun, IReadOnlyList<TripBatchItemDto> Candidates,
+    IReadOnlyList<TripBatchItemDto> Created, IReadOnlyList<TripBatchItemDto> Skipped);
 
 public interface IAgencyCatalogAdminApi
 {
@@ -43,4 +50,5 @@ public interface IAgencyCatalogAdminApi
     Task<IReadOnlyList<TripAdminDto>> GetTripsAsync(AdminAgencyScope scope, CancellationToken cancellationToken = default);
     Task<TripAdminDto> ScheduleTripAsync(ScheduleTripRequest request, AdminAgencyScope scope, CancellationToken cancellationToken = default);
     Task<TripAdminDto?> CancelTripAsync(Guid tripId, AdminAgencyScope scope, CancellationToken cancellationToken = default);
+    Task<ScheduleTripBatchResponse> ScheduleTripsBatchAsync(ScheduleTripBatchRequest request, AdminAgencyScope scope, CancellationToken cancellationToken = default);
 }

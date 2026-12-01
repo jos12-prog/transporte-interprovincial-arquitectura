@@ -11,6 +11,60 @@ namespace TransportPlatform.Unit.Tests;
 
 public sealed class AgencyCatalogUseCaseTests
 {
+    [Fact]
+    public async Task SaveRouteRejectsNormalizedDuplicateIncludingInactiveRoutes()
+    {
+        var existing = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        existing.SetActive(false);
+        var repository = new AgencyCatalogRepositoryStub { Routes = [existing] };
+        var useCase = new SaveRouteUseCase(repository, new AgencyScopeValidatorStub());
+
+        var error = await Assert.ThrowsAsync<AgencyCatalogConflictException>(() => useCase.ExecuteAsync(null, Scope,
+            new SaveRouteInput(" ayacúchó ", "HUANTA")));
+
+        Assert.Equal("Esta ruta ya existe.", error.Message);
+        Assert.Null(repository.AddedRoute);
+    }
+
+    [Fact]
+    public async Task RepriceFutureTripsUseCaseDelegatesCompanyAndRouteToCoordinator()
+    {
+        var coordinator = new FareRepricingCoordinatorStub { Result = 3 };
+        var useCase = new RepriceFutureTripsUseCase(coordinator);
+        var companyId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+
+        Assert.Equal(3, await useCase.ExecuteAsync(companyId, routeId));
+        Assert.Equal((companyId, routeId), coordinator.RequestedScope);
+        await Assert.ThrowsAsync<ArgumentException>(() => useCase.ExecuteAsync(Guid.Empty, routeId));
+    }
+
+    [Fact]
+    public async Task SaveRouteAllowsEditingItsOwnNormalizedKey()
+    {
+        var existing = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        var repository = new AgencyCatalogRepositoryStub { ExistingRoute = existing, Routes = [existing] };
+        var useCase = new SaveRouteUseCase(repository, new AgencyScopeValidatorStub());
+
+        var saved = await useCase.ExecuteAsync(existing.Id, Scope, new SaveRouteInput("AYACUCHO", "Huanta"));
+
+        Assert.Same(existing, saved);
+        Assert.Equal("Ayacucho", saved.OriginCity);
+    }
+
+    [Fact]
+    public async Task ReactivatingRouteRejectsAnotherEquivalentRoute()
+    {
+        var route = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        route.SetActive(false);
+        var duplicate = new Route(Guid.NewGuid(), Scope.CompanyId, "AYACUCHO", "HUANTA");
+        var repository = new AgencyCatalogRepositoryStub { ExistingRoute = route, Routes = [route, duplicate] };
+
+        await Assert.ThrowsAsync<AgencyCatalogConflictException>(() => new SetRouteActiveUseCase(repository,
+            new AgencyScopeValidatorStub()).ExecuteAsync(route.Id, Scope, true));
+        Assert.False(route.IsActive);
+    }
+
     private static readonly AgencyOperationScope Scope = new(Guid.NewGuid(), Guid.NewGuid());
 
     [Fact]
@@ -79,7 +133,39 @@ public sealed class AgencyCatalogUseCaseTests
 
         await Assert.ThrowsAsync<AgencyCatalogConflictException>(() => useCase.ExecuteAsync(
             Guid.NewGuid(), null, Scope,
-            new SaveFareInput(FareType.Special, new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 31), 120m)));
+            new SaveFareInput(FareType.Special, new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 31), 120m, Name: "Fiestas")));
+    }
+
+    [Fact]
+    public async Task SaveFareRequiresSpecialNameAndLimitsItToSixtyCharacters()
+    {
+        var route = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        var repository = new AgencyCatalogRepositoryStub { ExistingRoute = route };
+        var useCase = new SaveFareUseCase(repository, new AgencyScopeValidatorStub(),
+            new FrozenTimeProvider(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero)));
+        var date = new DateOnly(2026, 12, 20);
+
+        await Assert.ThrowsAsync<AgencyCatalogValidationException>(() => useCase.ExecuteAsync(route.Id, null, Scope,
+            new SaveFareInput(FareType.Special, date, date, 100m)));
+        await Assert.ThrowsAsync<AgencyCatalogValidationException>(() => useCase.ExecuteAsync(route.Id, null, Scope,
+            new SaveFareInput(FareType.Special, date, date, 100m, Name: new string('x', 61))));
+    }
+
+    [Fact]
+    public async Task SaveFareStartsBaseTodayInLimaAndClosesThePriorBase()
+    {
+        var route = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        var prior = new Fare(Guid.NewGuid(), Scope.CompanyId, route.Id, FareType.Base,
+            new DateOnly(2026, 11, 1), null, 10m);
+        var repository = new AgencyCatalogRepositoryStub { ExistingRoute = route, Fares = [prior] };
+        var useCase = new SaveFareUseCase(repository, new AgencyScopeValidatorStub(),
+            new FrozenTimeProvider(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero)));
+
+        await useCase.ExecuteAsync(route.Id, null, Scope,
+            new SaveFareInput(FareType.Base, new DateOnly(2020, 1, 1), null, 20m));
+
+        Assert.Equal(new DateOnly(2026, 11, 30), prior.ValidTo);
+        Assert.Equal(new DateOnly(2026, 12, 1), repository.AddedFare!.ValidFrom);
     }
 
     [Fact]
@@ -124,7 +210,7 @@ public sealed class AgencyCatalogUseCaseTests
         var baseFare = new Fare(Guid.NewGuid(), Scope.CompanyId, route.Id, FareType.Base,
             new DateOnly(2026, 11, 1), null, 80m);
         var specialFare = new Fare(Guid.NewGuid(), Scope.CompanyId, route.Id, FareType.Special,
-            new DateOnly(2026, 11, 25), new DateOnly(2026, 11, 26), 95m);
+            new DateOnly(2026, 11, 25), new DateOnly(2026, 11, 26), 95m, name: "Prueba especial");
         var repository = new AgencyCatalogRepositoryStub { ExistingRoute = route, ExistingVehicle = vehicle, Fares = [baseFare, specialFare] };
         var coordinator = new TripSchedulingCoordinatorStub();
         var useCase = new ScheduleTripUseCase(repository, new AgencyScopeValidatorStub(), new VehicleModelRepositoryStub(model), coordinator);
@@ -137,6 +223,63 @@ public sealed class AgencyCatalogUseCaseTests
         Assert.Equal("Toyota Avanza Ejecutivo", trip.VehicleDisplayNameSnapshot);
         Assert.Same(trip, coordinator.CreatedTrip);
         Assert.Equal(model.SeatLayout.Capacity, coordinator.CreatedLayout?.Capacity);
+    }
+
+    [Fact]
+    public async Task BatchSchedulePreviewWritesNothingAndConfirmationCreatesOnlyEligibleCandidates()
+    {
+        var route = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        var model = ActiveModel();
+        var vehicle = new Vehicle(Guid.NewGuid(), Scope.CompanyId, Scope.AgencyId, model.Id, "ABC-123", "Toyota Avanza");
+        var fares = new[] { new Fare(Guid.NewGuid(), Scope.CompanyId, route.Id, FareType.Base,
+            new DateOnly(2026, 1, 1), null, 20m) };
+        var repository = new AgencyCatalogRepositoryStub { ExistingRoute = route, ExistingVehicle = vehicle, Fares = fares };
+        var coordinator = new TripSchedulingCoordinatorStub();
+        var cacheControl = new CacheControlStub();
+        var useCase = new ScheduleTripsBatchUseCase(repository, new AgencyScopeValidatorStub(),
+            new VehicleModelRepositoryStub(model), coordinator, cacheControl,
+            new FrozenTimeProvider(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero)));
+        var previewInput = new ScheduleTripBatchInput(route.Id, vehicle.Id, new DateOnly(2026, 12, 2),
+            new DateOnly(2026, 12, 3), [DayOfWeek.Wednesday, DayOfWeek.Thursday], [new TimeOnly(6, 0)], 60, true);
+
+        var preview = await useCase.ExecuteAsync(Scope, previewInput);
+        Assert.Equal(2, preview.Candidates.Count);
+        Assert.Empty(preview.Created);
+        Assert.Null(coordinator.CreatedTrip);
+        Assert.Equal(0, cacheControl.InvalidationCount);
+
+        var committed = await useCase.ExecuteAsync(Scope, previewInput with { DryRun = false });
+        Assert.Equal(2, committed.Created.Count);
+        Assert.Empty(committed.Skipped);
+        Assert.Equal(1, cacheControl.InvalidationCount);
+    }
+
+    [Fact]
+    public async Task BatchScheduleReportsVehicleConflictPerCandidate()
+    {
+        var route = new Route(Guid.NewGuid(), Scope.CompanyId, "Ayacucho", "Huanta");
+        var model = ActiveModel();
+        var vehicle = new Vehicle(Guid.NewGuid(), Scope.CompanyId, Scope.AgencyId, model.Id, "ABC-123", "Toyota Avanza");
+        var repository = new AgencyCatalogRepositoryStub
+        {
+            ExistingRoute = route,
+            ExistingVehicle = vehicle,
+            Fares = [new Fare(Guid.NewGuid(), Scope.CompanyId, route.Id, FareType.Base, new DateOnly(2026, 1, 1), null, 20m)],
+            VehicleOverlap = true
+        };
+        var coordinator = new TripSchedulingCoordinatorStub();
+        var cacheControl = new CacheControlStub();
+        var useCase = new ScheduleTripsBatchUseCase(repository, new AgencyScopeValidatorStub(),
+            new VehicleModelRepositoryStub(model), coordinator, cacheControl,
+            new FrozenTimeProvider(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero)));
+
+        var result = await useCase.ExecuteAsync(Scope, new ScheduleTripBatchInput(route.Id, vehicle.Id,
+            new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 2), [DayOfWeek.Wednesday], [new TimeOnly(6, 0)], 60, false));
+
+        Assert.Empty(result.Created);
+        Assert.Equal("El vehículo ya tiene un viaje en ese horario.", Assert.Single(result.Skipped).OmittedReason);
+        Assert.Null(coordinator.CreatedTrip);
+        Assert.Equal(0, cacheControl.InvalidationCount);
     }
 
     [Fact]
@@ -206,11 +349,14 @@ public sealed class AgencyCatalogUseCaseTests
         public VehicleModel Model => model;
         public Task<IReadOnlyList<VehicleModel>> GetVehicleModelsAsync(bool activeOnly, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<VehicleModel>>([model]);
         public Task<IReadOnlyCollection<Guid>> GetVehicleModelIdsInUseAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyCollection<Guid>>([]);
+        public Task<IReadOnlyDictionary<Guid, int>> GetVehicleCountsByModelAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
+        public Task<int> GetVehicleCountAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(0);
         public Task<VehicleModel?> GetVehicleModelAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<VehicleModel?>(id == model.Id ? model : null);
         public Task<bool> VehicleModelNameExistsAsync(string name, Guid? excludingId = null, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<bool> IsVehicleModelInUseAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task AddVehicleModelAsync(VehicleModel vehicleModel, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SaveVehicleModelAsync(VehicleModel vehicleModel, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeleteVehicleModelAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class TripSchedulingCoordinatorStub : ITripSchedulingCoordinator
@@ -238,17 +384,22 @@ public sealed class AgencyCatalogUseCaseTests
     {
         public Route? AddedRoute { get; private set; }
         public Route? ExistingRoute { get; set; }
+        public IReadOnlyList<Route> Routes { get; set; } = [];
         public Vehicle? ExistingVehicle { get; set; }
         public bool PlateExists { get; set; }
         public bool VehicleHasTripsResult { get; set; }
         public bool FareOverlap { get; set; }
+        public Fare? AddedFare { get; private set; }
         public IReadOnlyList<Fare> Fares { get; set; } = [];
         public bool VehicleOverlap { get; set; }
         public Trip? ExistingTrip { get; set; }
 
-        public Task<IReadOnlyList<Route>> GetRoutesAsync(Guid companyId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Route>>([]);
+        public Task<IReadOnlyList<Route>> GetRoutesAsync(Guid companyId, CancellationToken cancellationToken = default) => Task.FromResult(Routes);
         public Task<Route?> GetRouteAsync(Guid routeId, Guid companyId, CancellationToken cancellationToken = default) => Task.FromResult(ExistingRoute?.Id == routeId ? ExistingRoute : null);
         public Task<bool> RouteExistsAsync(Guid routeId, Guid companyId, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> RouteKeyExistsAsync(Guid companyId, string originKey, string destinationKey, Guid? excludingRouteId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Routes.Any(route => route.Id != excludingRouteId && route.CompanyId == companyId &&
+                CityNameNormalizer.ComparisonKey(route.OriginCity) == originKey && CityNameNormalizer.ComparisonKey(route.DestinationCity) == destinationKey));
         public Task AddRouteAsync(Route route, CancellationToken cancellationToken = default) { AddedRoute = route; return Task.CompletedTask; }
         public Task SaveRouteAsync(Route route, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Vehicle>> GetVehiclesAsync(Guid companyId, Guid agencyId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Vehicle>>([]);
@@ -261,15 +412,32 @@ public sealed class AgencyCatalogUseCaseTests
         public Task<Fare?> GetFareAsync(Guid fareId, Guid routeId, Guid companyId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Fares.SingleOrDefault(fare => fare.Id == fareId && fare.RouteId == routeId && fare.CompanyId == companyId));
         public Task<bool> FarePeriodOverlapsAsync(Guid routeId, Guid companyId, FareType type, DateOnly validFrom, DateOnly? validTo, Guid? excludingId = null, CancellationToken cancellationToken = default) => Task.FromResult(FareOverlap);
-        public Task AddFareAsync(Fare fare, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task AddFareAsync(Fare fare, CancellationToken cancellationToken = default) { AddedFare = fare; return Task.CompletedTask; }
         public Task SaveFareAsync(Fare fare, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Trip>> GetTripsAsync(Guid companyId, Guid agencyId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Trip>>([]);
         public Task<Trip?> GetTripAsync(Guid tripId, Guid companyId, Guid agencyId, CancellationToken cancellationToken = default) => Task.FromResult(ExistingTrip?.Id == tripId ? ExistingTrip : null);
         public Task<bool> HasOverlappingScheduledTripAsync(Guid vehicleId, DateTimeOffset departureAtUtc, DateTimeOffset arrivalAtUtc, Guid? excludingTripId = null, CancellationToken cancellationToken = default) => Task.FromResult(VehicleOverlap);
     }
 
+    private sealed class FrozenTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class FareRepricingCoordinatorStub : ITripFareRepricingCoordinator
+    {
+        public int Result { get; set; }
+        public (Guid CompanyId, Guid RouteId)? RequestedScope { get; private set; }
+        public Task<int> RepriceFutureTripsAsync(Guid companyId, Guid routeId, CancellationToken cancellationToken = default)
+        {
+            RequestedScope = (companyId, routeId);
+            return Task.FromResult(Result);
+        }
+    }
+
     private sealed class CacheControlStub : IQueriesReportsCacheControl
     {
-        public Task InvalidateTripSearchAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public int InvalidationCount { get; private set; }
+        public Task InvalidateTripSearchAsync(CancellationToken cancellationToken = default) { InvalidationCount++; return Task.CompletedTask; }
     }
 }
