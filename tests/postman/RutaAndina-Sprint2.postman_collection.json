@@ -556,6 +556,16 @@
           "name": "13 — Login pasajero (200, role=passenger)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('loginRequestCounter', '0');",
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
+            {
               "script": {
                 "exec": [
                   "pm.test('login responde 200', () => pm.response.to.have.status(200));",
@@ -649,6 +659,15 @@
           },
           "name": "16 — Login de agente (200, role=agent)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "script": {
                 "exec": [
@@ -784,6 +803,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1615,6 +1643,15 @@
         {
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1948,6 +1985,457 @@
               "listen": "test"
             }
           ]
+        },
+        {
+          "name": "46 — Crear administrador de prueba (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('staffAccountEmail', 'prueba-' + pm.variables.replaceIn('{{$randomUUID}}') + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('crea el administrador de prueba', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json(); pm.test('respuesta no expone hashes', () => pm.expect(JSON.stringify(body)).not.to.match(/passwordHash/i)); pm.collectionVariables.set('staffAccountId', body.user.id); pm.environment.set('staffTempPassword', body.temporaryPassword);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\":{\"firstNames\":\"Prueba\",\"lastNames\":\"Administrador\",\"dni\":null,\"email\":\"{{staffAccountEmail}}\",\"phoneNumber\":\"999888777\"},\"companyId\":\"{{platformCompanyId}}\",\"agencyIds\":[\"{{platformAgencyId}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "47 — Listar administradores (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('lista administradores', () => pm.response.to.have.status(200));",
+                  "const users = pm.response.json(); pm.test('incluye cuenta creada', () => pm.expect(users.some(user => user.id === pm.collectionVariables.get('staffAccountId'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users?companyId={{platformCompanyId}}"
+          }
+        },
+        {
+          "name": "48 — Editar administrador (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('edita la cuenta', () => pm.response.to.have.status(200));",
+                  "pm.test('actualiza nombre', () => pm.expect(pm.response.json().firstNames).to.eql('Prueba Editada'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users/{{staffAccountId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\":{\"firstNames\":\"Prueba Editada\",\"lastNames\":\"Administrador\",\"dni\":null,\"email\":\"{{staffAccountEmail}}\",\"phoneNumber\":\"999888777\"},\"agencyIds\":[\"{{platformAgencyId}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "49 — Desactivar administrador (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('desactiva la cuenta', () => pm.response.to.have.status(200)); pm.test('estado inactivo', () => pm.expect(pm.response.json().isActive).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users/{{staffAccountId}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"isActive\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "50 — Login de cuenta inactiva (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('la cuenta inactiva no inicia sesión', () => pm.response.to.have.status(403)); pm.test('responde ProblemDetails', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\":\"{{staffAccountEmail}}\",\"password\":\"{{staffTempPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "51 — Reactivar administrador (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('reactiva la cuenta', () => pm.response.to.have.status(200)); pm.test('estado activo', () => pm.expect(pm.response.json().isActive).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users/{{staffAccountId}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"isActive\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52 — Restablecer contraseña temporal (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('restablece contraseña', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json(); pm.environment.set('staffTempPassword', body.temporaryPassword); pm.test('la contraseña temporal no se escribe en colección', () => pm.expect(pm.collectionVariables.get('staffTempPassword')).to.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users/{{staffAccountId}}/reset-password"
+          }
+        },
+        {
+          "name": "53 — Login con cambio obligatorio (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('permite login temporal', () => pm.response.to.have.status(200)); pm.collectionVariables.set('staffAccountToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\":\"{{staffAccountEmail}}\",\"password\":\"{{staffTempPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "54 — Cambiar contraseña temporal (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cambia contraseña obligatoria', () => pm.response.to.have.status(200)); pm.collectionVariables.set('staffAccountToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffAccountToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\":\"{{staffTempPassword}}\",\"newPassword\":\"{{staffReplacementPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "55 — Listado sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('requiere autenticación', () => pm.response.to.have.status(401)); pm.test('ProblemDetails', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users"
+          }
+        },
+        {
+          "name": "56 — Agente sin permiso administrativo (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('un agente no administra cuentas', () => pm.response.to.have.status(403)); pm.test('ProblemDetails', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users"
+          }
+        },
+        {
+          "name": "57 — Correo duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('correo duplicado produce 409', () => pm.response.to.have.status(409)); pm.test('ProblemDetails', () => pm.expect(pm.response.json().status).to.eql(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\":{\"firstNames\":\"Prueba\",\"lastNames\":\"Administrador\",\"dni\":null,\"email\":\"{{staffAccountEmail}}\",\"phoneNumber\":\"999888777\"},\"companyId\":\"{{platformCompanyId}}\",\"agencyIds\":[\"{{platformAgencyId}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "58 — Cuenta fuera del ámbito (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no revela cuenta inexistente o ajena', () => pm.response.to.have.status(404)); pm.test('ProblemDetails', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{superAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/staff-users/00000000-0000-0000-0000-000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"details\":{\"firstNames\":\"Prueba\",\"lastNames\":\"Desconocida\",\"dni\":null,\"email\":\"missing@example.test\",\"phoneNumber\":\"999888777\"},\"agencyIds\":[\"{{platformAgencyId}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ],
       "name": "Administración de plataforma (super_admin)"
@@ -1981,6 +2469,15 @@
             ]
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2458,6 +2955,332 @@
               }
             }
           ]
+        },
+        {
+          "name": "46 — Crear agente de prueba (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('agentTestEmail', 'prueba-agente-' + pm.variables.replaceIn('{{$randomUUID}}') + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('crea agente en agencia activa', () => pm.response.to.have.status(201)); const body=pm.response.json(); pm.collectionVariables.set('staffAgentId',body.user.id); pm.environment.set('agentTempPassword',body.temporaryPassword);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"firstNames\":\"Prueba\",\"lastNames\":\"Agente\",\"dni\":null,\"email\":\"{{agentTestEmail}}\",\"phoneNumber\":\"999777666\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "47 — Listar agentes de la agencia (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('lista agentes de la agencia', () => pm.response.to.have.status(200)); pm.test('incluye el agente creado', () => pm.expect(pm.response.json().some(agent => agent.id === pm.collectionVariables.get('staffAgentId'))).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents"
+          }
+        },
+        {
+          "name": "48 — Editar agente de prueba (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('edita el agente dentro de la agencia', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents/{{staffAgentId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"firstNames\":\"Prueba Editada\",\"lastNames\":\"Agente\",\"dni\":null,\"email\":\"{{agentTestEmail}}\",\"phoneNumber\":\"999777666\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "49 — Desactivar agente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('desactiva el agente', () => pm.response.to.have.status(200)); pm.test('estado inactivo', () => pm.expect(pm.response.json().isActive).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents/{{staffAgentId}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"isActive\":false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "50 — Login agente inactivo (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('agente inactivo no inicia sesión', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\":\"{{agentTestEmail}}\",\"password\":\"{{agentTempPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "51 — Reactivar agente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('reactiva agente', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents/{{staffAgentId}}/active",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"isActive\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "52 — Restablecer contraseña del agente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('restablece contraseña del agente', () => pm.response.to.have.status(200)); pm.environment.set('agentTempPassword', pm.response.json().temporaryPassword);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{agencyAdminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/agencies/{{agencyId}}/agents/{{staffAgentId}}/reset-password"
+          }
+        },
+        {
+          "name": "53 — Login temporal del agente (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login temporal de agente', () => pm.response.to.have.status(200)); pm.collectionVariables.set('staffAgentToken',pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\":\"{{agentTestEmail}}\",\"password\":\"{{agentTempPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "54 — Cambio obligatorio del agente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('el agente completa cambio obligatorio', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffAgentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\":\"{{agentTempPassword}}\",\"newPassword\":\"{{staffReplacementPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -2493,6 +3316,7 @@
             {
               "script": {
                 "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));",
                   "pm.collectionVariables.set('lockedIdentifier', 'postman-locked-' + Date.now() + '@example.test');"
                 ],
                 "type": "text/javascript"
@@ -2537,6 +3361,15 @@
           "name": "20.2 — Login incorrecto: fallo 2 de 5 (401)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
+            {
               "script": {
                 "exec": [
                   "pm.test('fallo de login responde 401', () => pm.response.to.have.status(401));"
@@ -2573,6 +3406,15 @@
           },
           "name": "20.3 — Login incorrecto: fallo 3 de 5 (401)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "script": {
                 "exec": [
@@ -2611,6 +3453,15 @@
           "name": "20.4 — Login incorrecto: fallo 4 de 5 (401)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
+            {
               "script": {
                 "exec": [
                   "pm.test('fallo de login responde 401', () => pm.response.to.have.status(401));"
@@ -2648,6 +3499,15 @@
           "name": "20.5 — Login incorrecto: fallo 5 de 5 (401)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
+            {
               "script": {
                 "exec": [
                   "pm.test('fallo de login responde 401', () => pm.response.to.have.status(401));"
@@ -2684,6 +3544,15 @@
           },
           "name": "21 — Identificador bloqueado (429 ProblemDetails)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "script": {
                 "exec": [
@@ -2771,6 +3640,15 @@
           },
           "name": "23 — Límite por IP superado (429)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                ]
+              }
+            },
             {
               "script": {
                 "exec": [

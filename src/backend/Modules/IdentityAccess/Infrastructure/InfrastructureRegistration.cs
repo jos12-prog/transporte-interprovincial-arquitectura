@@ -41,6 +41,14 @@ public static class InfrastructureRegistration
         services.AddScoped<RegisterPassengerUseCase>();
         services.AddScoped<LoginUseCase>();
         services.AddScoped<GetCurrentUserUseCase>();
+        services.AddScoped<CreateStaffAccountUseCase>();
+        services.AddScoped<UpdateStaffAccountUseCase>();
+        services.AddScoped<SetStaffAccountActiveUseCase>();
+        services.AddScoped<ResetStaffPasswordUseCase>();
+        services.AddScoped<ListStaffAccountsUseCase>();
+        services.AddScoped<ChangePasswordUseCase>();
+        services.AddScoped<CheckAuthenticatedUserAccessUseCase>();
+        services.AddSingleton<ITemporaryPasswordGenerator, TemporaryPasswordGenerator>();
         services.AddSingleton<AgencyScope>();
         return services;
     }

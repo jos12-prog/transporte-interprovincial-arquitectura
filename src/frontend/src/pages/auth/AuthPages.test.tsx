@@ -65,6 +65,16 @@ describe('authentication forms', () => {
     expect(await screen.findByRole('heading', { name: 'Venta recuperada' })).toBeInTheDocument();
   });
 
+  it('sends a staff account with pwd_change to the mandatory password route', async () => {
+    const claims = btoa(JSON.stringify({ pwd_change: 1 })).replace(/=/g, '');
+    jest.mocked(identityApi.login).mockResolvedValue({ accessToken: `header.${claims}.signature`, expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'admin-1', role: 'agency_admin' } });
+    render(<MemoryRouter initialEntries={['/personal/login']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/personal/login" element={<LoginPage staff />} /><Route path="/personal/cambiar-contrasena" element={<h1>Cambiar contraseña obligatoriamente</h1>} /><Route path="/admin-agencia" element={<h1>Panel de agencia</h1>} /></Routes></AuthProvider></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Correo corporativo'), { target: { value: 'admin@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'temporary123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar al portal' }));
+    expect(await screen.findByRole('heading', { name: 'Cambiar contraseña obligatoriamente' })).toBeInTheDocument();
+  });
+
   it('shows API errors accessibly', async () => {
     jest.mocked(identityApi.login).mockRejectedValue(new Error('Credenciales incorrectas.'));
     renderPage(<LoginPage staff />);

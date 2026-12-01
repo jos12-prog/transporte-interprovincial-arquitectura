@@ -40,10 +40,10 @@ public sealed class JwtAccessTokenService : IAccessTokenIssuer, IAccessTokenVali
             ["nbf"] = issuedAtUtc.ToUnixTimeSeconds(),
             ["exp"] = expires.ToUnixTimeSeconds()
         };
-        var companyIds = user.AgencyAssignments.Select(a => a.CompanyId).Distinct().ToArray();
-        if (companyIds.Length == 1) payload["company_id"] = companyIds[0].ToString();
+        if (user.CompanyId is { } companyId) payload["company_id"] = companyId.ToString();
+        if (user.MustChangePassword) payload["pwd_change"] = 1;
         var agencyIds = user.AgencyAssignments.Select(a => a.AgencyId).Distinct().ToArray();
-        if (agencyIds.Length > 0) payload["agency_ids"] = agencyIds.Select(id => id.ToString()).ToArray();
+        if (user.CompanyId is not null) payload["agency_ids"] = agencyIds.Select(id => id.ToString()).ToArray();
 
         var header = Base64Url(JsonSerializer.SerializeToUtf8Bytes(new { alg = "RS256", typ = "JWT" }, JsonOptions));
         var body = Base64Url(JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions));
@@ -77,6 +77,8 @@ public sealed class JwtAccessTokenService : IAccessTokenIssuer, IAccessTokenVali
             if (root.TryGetProperty("company_id", out var companyId)) claims.Add(new Claim("company_id", companyId.GetString()!));
             if (root.TryGetProperty("agency_ids", out var agencyIds))
                 claims.AddRange(agencyIds.EnumerateArray().Select(id => new Claim("agency_ids", id.GetString()!)));
+            if (root.TryGetProperty("pwd_change", out var passwordChange) && passwordChange.GetInt32() == 1)
+                claims.Add(new Claim("pwd_change", "1"));
             return new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer", ClaimTypes.NameIdentifier, "role"));
         }
         catch (Exception exception) when (exception is FormatException or JsonException or CryptographicException or InvalidOperationException or KeyNotFoundException)

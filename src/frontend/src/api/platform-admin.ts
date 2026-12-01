@@ -41,6 +41,19 @@ export interface SaveCompanyInput {
   taxId: string | null;
   contactName: string | null;
   contactPhone: string | null;
+  initialAdministrator?: {
+    firstNames: string;
+    lastNames: string;
+    dni: string | null;
+    email: string;
+    phoneNumber: string;
+  };
+}
+
+export interface CompanyWithInitialAdministratorResult {
+  company: CompanyAdmin;
+  administratorId: string | null;
+  temporaryPassword: string | null;
 }
 
 export interface SaveAgencyInput {
@@ -72,7 +85,7 @@ async function request<T>(path: string, token: string, method = 'GET', body?: un
 
 export const getPlatformCompanies = (token: string) => request<CompanyAdmin[]>('/api/v1/admin/companies', token);
 export const savePlatformCompany = (token: string, input: SaveCompanyInput, id?: string) =>
-  request<CompanyAdmin>(id ? `/api/v1/admin/companies/${id}` : '/api/v1/admin/companies', token, id ? 'PUT' : 'POST', input);
+  request<CompanyAdmin | CompanyWithInitialAdministratorResult>(id ? `/api/v1/admin/companies/${id}` : '/api/v1/admin/companies', token, id ? 'PUT' : 'POST', input);
 export const setCompanyActive = (token: string, id: string, isActive: boolean) =>
   request<CompanyAdmin>(`/api/v1/admin/companies/${id}/status`, token, 'PATCH', { isActive });
 

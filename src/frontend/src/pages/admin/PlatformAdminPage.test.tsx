@@ -100,6 +100,24 @@ describe('platform administration screens', () => {
     expect(screen.getByLabelText('Empresa')).toHaveValue('company-1');
   });
 
+  it('offers an optional initial administrator when registering a company', async () => {
+    jest.mocked(adminApi.savePlatformCompany).mockResolvedValueOnce({ company, administratorId: 'admin-1', temporaryPassword: 'Abc123!xyZ89' });
+    renderPage();
+    await screen.findByText('Andes Express');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Registrar empresa' })[0]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Crear cuenta de administrador inicial' }));
+    fireEvent.change(screen.getByLabelText('Razón social'), { target: { value: 'Empresa Nueva' } });
+    fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Elena' } });
+    fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Rojas' } });
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'elena@example.test' } });
+    fireEvent.change(screen.getByLabelText('Celular'), { target: { value: '999222333' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Registrar empresa' })[1]);
+    await waitFor(() => expect(adminApi.savePlatformCompany).toHaveBeenCalledWith('token', expect.objectContaining({
+      name: 'Empresa Nueva', initialAdministrator: expect.objectContaining({ firstNames: 'Elena', lastNames: 'Rojas', email: 'elena@example.test' }),
+    }), undefined));
+    expect(await screen.findByRole('dialog', { name: 'Contraseña temporal' })).toBeInTheDocument();
+  });
+
   it('opens the platform section from its section query parameter', async () => {
     renderPage('/superadmin?section=models');
 

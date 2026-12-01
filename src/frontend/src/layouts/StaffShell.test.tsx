@@ -55,6 +55,7 @@ function renderPlatformShell(initialEntry = '/superadmin') {
       <Routes>
         <Route element={<StaffShell role="Superadministrador" />} path="/superadmin">
           <Route element={<p>Contenido de plataforma</p>} index />
+          <Route element={<p>Usuarios administrativos</p>} path="usuarios" />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -105,12 +106,13 @@ describe('StaffShell', () => {
   it.each([
     ['/superadmin', 'Empresas'],
     ['/superadmin?section=agencies', 'Agencias'],
+    ['/superadmin/usuarios', 'Usuarios administrativos'],
     ['/superadmin?section=models', 'Modelos de vehículo'],
   ])('marks only the selected platform section active at %s', (path, activeLabel) => {
     renderPlatformShell(path);
 
     expect(screen.getByRole('link', { name: activeLabel })).toHaveAttribute('aria-current', 'page');
-    for (const label of ['Empresas', 'Agencias', 'Modelos de vehículo']) {
+    for (const label of ['Empresas', 'Agencias', 'Usuarios administrativos', 'Modelos de vehículo']) {
       if (label !== activeLabel) expect(screen.getByRole('link', { name: label })).not.toHaveAttribute('aria-current', 'page');
     }
   });
@@ -157,6 +159,7 @@ describe('StaffShell', () => {
     renderShell();
 
     expect(await screen.findByRole('button', { name: 'Agencia activa' })).toHaveTextContent('Sin agencias asignadas');
+    expect(screen.getByText('Tu empresa aún no tiene agencias. Pide al superadministrador que registre una.')).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('outlet-agency')).toHaveTextContent('ninguna');
   });
 

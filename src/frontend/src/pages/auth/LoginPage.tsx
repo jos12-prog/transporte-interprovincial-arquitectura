@@ -5,7 +5,7 @@ import { AuthCard } from '@/components/auth/AuthCard';
 import { AuthField } from '@/components/auth/AuthField';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SubmitButton, type SubmitState } from '@/components/auth/SubmitButton';
-import { login, roleHome } from '@/api/identity';
+import { login, roleHome, sessionNeedsPasswordChange } from '@/api/identity';
 import { useAuth } from '@/auth/AuthContext';
 import { safePassengerReturnTo, safeRoleReturnTo } from '@/auth/returnTo';
 
@@ -29,7 +29,9 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
       const session = await login(String(form.get('identifier')), String(form.get('password')));
       setSession(session, !staff && form.get('remember') === 'on');
       setState('done');
-      const destination = loginState?.reason === 'expired'
+      const destination = sessionNeedsPasswordChange(session)
+        ? session.user.role === 'passenger' ? '/pasajero/cambiar-contrasena' : '/personal/cambiar-contrasena'
+        : loginState?.reason === 'expired'
         ? safeRoleReturnTo(loginState.from, session.user.role) ?? roleHome(session.user.role)
         : session.user.role === 'passenger' ? requestedReturnTo ?? roleHome(session.user.role) : roleHome(session.user.role);
       navigate(destination, { replace: true, state: session.user.role === 'passenger' ? undefined : requestedReturnTo ? { notice: 'Tu cuenta pertenece al personal; te redirigimos a tu espacio de trabajo.' } : undefined });

@@ -15,7 +15,10 @@ public sealed class AuthController(
     RegisterPassengerUseCase registerPassenger,
     LoginUseCase login,
     GetCurrentUserUseCase getCurrentUser,
-    IUserRepository users) : ControllerBase
+    IUserRepository users,
+    ChangePasswordUseCase changePassword,
+    IAccessTokenIssuer tokenIssuer,
+    IClock clock) : ControllerBase
 {
     /// <summary>Registra una cuenta de pasajero.</summary>
     [HttpPost("register")]
@@ -60,8 +63,15 @@ public sealed class AuthController(
                 Response.Headers["Retry-After"] = "300";
                 return Problem(statusCode: 429, title: "Se excedió el límite de intentos.");
             }
-            return Problem(statusCode: result.Failure == IdentityFailure.InvalidInput ? 400 : 401,
-                title: result.Failure == IdentityFailure.InvalidInput ? "Las credenciales enviadas no son válidas." : "Credenciales incorrectas.");
+            return Problem(statusCode: result.Failure switch
+                {
+                    IdentityFailure.InvalidInput => 400,
+                    IdentityFailure.Forbidden => 403,
+                    _ => 401
+                },
+                title: result.Failure == IdentityFailure.Forbidden
+                    ? result.Detail ?? "La cuenta está desactivada."
+                    : result.Failure == IdentityFailure.InvalidInput ? "Las credenciales enviadas no son válidas." : "Credenciales incorrectas.");
         }
 
         var access = result.Value!;
@@ -91,7 +101,35 @@ public sealed class AuthController(
         return Ok(getCurrentUser.Execute(user));
     }
 
+    /// <summary>Cambia la contraseña de la sesión autenticada y emite un token actualizado.</summary>
+    [Authorize]
+    [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Unauthorized();
+        var result = await changePassword.ExecuteAsync(userId,
+            new ChangePasswordCommand(request.CurrentPassword, request.NewPassword), cancellationToken);
+        if (!result.Succeeded)
+            return Problem(statusCode: result.Failure == IdentityFailure.NotFound ? 401 : 400,
+                title: result.Detail ?? "La contraseña nueva no cumple la política requerida.");
+        var user = await users.FindByIdAsync(userId, cancellationToken);
+        if (user is null) return Unauthorized();
+        var issuedAt = clock.UtcNow;
+        return Ok(new
+        {
+            accessToken = tokenIssuer.Issue(user, issuedAt),
+            tokenType = "Bearer",
+            expiresAtUtc = issuedAt.AddMinutes(60),
+            user = getCurrentUser.Execute(user)
+        });
+    }
+
     public sealed record RegisterRequest(string FirstNames, string LastNames, string DocumentType, string DocumentNumber,
         string Email, string PhoneNumber, string Password, bool TermsAccepted);
     public sealed record LoginRequest(string Identifier, string Password);
+    public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 }

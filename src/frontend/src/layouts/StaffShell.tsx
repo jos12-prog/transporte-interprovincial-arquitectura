@@ -9,6 +9,7 @@ import {
   LogOut,
   Route as RouteIcon,
   Store,
+  Users,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoMark from '@/assets/brand/logo-mark.svg';
@@ -35,9 +36,10 @@ const inactiveClass = 'text-white/70 before:bg-transparent hover:bg-white/[.06] 
 function SideLink({ to, label, icon, end = false, activeSection }: SideLinkProps) {
   const location = useLocation();
   const currentSection = new URLSearchParams(location.search).get('section');
+  const isPlatformRoot = location.pathname === '/superadmin' || location.pathname === '/superadmin/';
   const sectionIsActive = activeSection !== undefined
     && (currentSection === activeSection
-      || (activeSection === 'companies' && currentSection !== 'agencies' && currentSection !== 'models'));
+      || (activeSection === 'companies' && isPlatformRoot && currentSection === null));
   return (
     <NavLink
       aria-label={label}
@@ -197,6 +199,8 @@ export function StaffShell({ role }: StaffShellProps) {
           {session?.user.role === 'agency_admin' ? <>
             <p className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[.1em] text-white/40 max-[1024px]:hidden">AGENCIA</p>
             {agencyLinks.map(link => <SideLink key={link.to} {...link} />)}
+            <p className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[.1em] text-white/40 max-[1024px]:hidden">EQUIPO</p>
+            <SideLink icon={<Users aria-hidden="true" size={20} />} label="Agentes" to="/admin-agencia/agentes" />
           </> : null}
 
           {session?.user.role === 'agent' ? <>
@@ -210,6 +214,7 @@ export function StaffShell({ role }: StaffShellProps) {
             <p className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[.1em] text-white/40 max-[1024px]:hidden">PLATAFORMA</p>
             <SideLink activeSection="companies" icon={<Building2 aria-hidden="true" size={20} />} label="Empresas" to="/superadmin?section=companies" />
             <SideLink activeSection="agencies" icon={<Store aria-hidden="true" size={20} />} label="Agencias" to="/superadmin?section=agencies" />
+            <SideLink icon={<Building2 aria-hidden="true" size={20} />} label="Usuarios administrativos" to="/superadmin/usuarios" />
             <SideLink activeSection="models" icon={<BusFront aria-hidden="true" size={20} />} label="Modelos de vehículo" to="/superadmin?section=models" />
           </> : null}
         </nav>
@@ -250,6 +255,7 @@ export function StaffShell({ role }: StaffShellProps) {
         </header>
         <main className="mx-auto max-w-container px-page-gutter py-8">
           {typeof authNotice === 'string' ? <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{authNotice}</p> : null}
+          {session?.user.role === 'agency_admin' && agencyStatus === 'ready' && agencies.length === 0 ? <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Tu empresa aún no tiene agencias. Pide al superadministrador que registre una.</p> : null}
           <Outlet context={{ agencyId, agencyName: selectedAgency?.agencyName, companyName: selectedAgency?.companyName }} />
         </main>
       </div>
