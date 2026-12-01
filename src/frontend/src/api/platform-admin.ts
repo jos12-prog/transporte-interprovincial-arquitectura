@@ -34,6 +34,7 @@ export interface VehicleModelAdmin {
   seats: SeatPositionAdmin[];
   isActive: boolean;
   isInUse: boolean;
+  vehicleCount?: number;
 }
 
 export interface SaveCompanyInput {
@@ -102,4 +103,6 @@ export const saveVehicleModel = (token: string, input: SaveVehicleModelInput, id
   request<VehicleModelAdmin>(id ? `/api/v1/admin/vehicle-models/${id}` : '/api/v1/admin/vehicle-models', token, id ? 'PUT' : 'POST', input);
 export const setVehicleModelActive = (token: string, id: string, isActive: boolean) =>
   request<VehicleModelAdmin>(`/api/v1/admin/vehicle-models/${id}/status`, token, 'PATCH', { isActive });
+export const deleteVehicleModel = (token: string, id: string) =>
+  request<void>(`/api/v1/admin/vehicle-models/${id}`, token, 'DELETE');
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
@@ -10,7 +10,7 @@ jest.mock('@/api/identity', () => ({
 }));
 
 const session = (role: 'passenger' | 'agent' | 'agency_admin' | 'super_admin') => ({
-  accessToken: 'test-token', expiresAtUtc: '2026-11-25T13:00:00Z', user: { id: 'user-1', role },
+  accessToken: 'test-token', expiresAtUtc: '2027-11-25T13:00:00Z', user: { id: 'user-1', role },
 });
 
 function renderRoute(path: string, role?: 'passenger' | 'agent' | 'agency_admin' | 'super_admin') {
@@ -27,15 +27,18 @@ describe('role routes and layouts', () => {
     ['/admin-agencia', 'agency_admin', 'Administrador de Agencia'],
     ['/superadmin', 'super_admin', 'Superadministrador'],
   ] as const)('renders the protected route for %s only for its technical role', async (path, role, title) => {
-    if (role === 'agency_admin') {
+    if (role === 'agency_admin' || role === 'agent') {
       jest.mocked(getStaffAgencies).mockResolvedValue([{ agencyId: 'agency-1', agencyName: 'Andes Express', companyName: 'Andes Express', city: 'Ayacucho' }]);
     }
     renderRoute(path, role);
-    if (role === 'agency_admin') expect(await screen.findByRole('button', { name: 'Agencia activa' })).toHaveTextContent('Andes Express');
+    if (role === 'agency_admin' || role === 'agent') {
+      await waitFor(() => expect(getStaffAgencies).toHaveBeenCalledWith('test-token'));
+      expect(await screen.findByRole('button', { name: 'Agencia activa' }, { timeout: 5000 })).toHaveTextContent('Andes Express');
+    }
     if (role === 'super_admin') {
-      expect(await screen.findByRole('heading', { level: 1, name: 'Empresas de transporte' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Empresas de transporte' }, { timeout: 5000 })).toBeInTheDocument();
     } else {
-      expect(screen.getByRole('heading', { level: 1, name: role === 'agency_admin' ? 'Rutas' : role === 'agent' ? 'Salidas de la agencia' : title })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: role === 'agency_admin' ? 'Panel de agencia' : role === 'agent' ? 'Salidas de la agencia' : title }, { timeout: 5000 })).toBeInTheDocument();
     }
     expect(screen.getByRole('button', { name: /cerrar sesión/i })).toBeInTheDocument();
   });

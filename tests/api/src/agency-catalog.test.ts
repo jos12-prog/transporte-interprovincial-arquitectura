@@ -15,6 +15,10 @@ describe('agency catalog HTTP contract', () => {
     expect(agenciesResponse.status).toBe(200);
     const agencies = await agenciesResponse.json() as Array<{ agencyId: string }>;
     const agencyId = agencies[0].agencyId;
+    const dashboard = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/dashboard`, { headers });
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.headers.get('content-type')).toContain('application/json');
+    expect(await dashboard.json()).toHaveProperty('upcomingTrips');
 
     const agentLogin = await fetch(`${baseUrl}/api/v1/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify({
       identifier: 'agente@andesexpress.test', password: process.env.IDENTITY_SEED_AGENT_PASSWORD ?? 'CI-agent-password-2026',
@@ -33,10 +37,21 @@ describe('agency catalog HTTP contract', () => {
     }) });
     expect(routeResponse.status).toBe(201);
     const route = await routeResponse.json() as { routeId: string };
+    const normalizedDuplicate = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/routes`, { method: 'POST', headers, body: JSON.stringify({
+      originCity: `[prueba]   origen ${suffix}`.toUpperCase(), destinationCity: `[Prueba] destino ${suffix}`,
+    }) });
+    expect(normalizedDuplicate.status).toBe(409);
+    expect(normalizedDuplicate.headers.get('content-type')).toContain('application/problem+json');
     const from = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     const fareResponse = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/routes/${route.routeId}/fares`, { method: 'POST', headers, body: JSON.stringify({ type: 'Base', validFrom: from, validTo: null, price: 82, currency: 'PEN' }) });
     expect(fareResponse.status).toBe(201);
     const fare = await fareResponse.json() as { fareId: string };
+    const specialStart = new Date(Date.now() + 5 * 86_400_000);
+    const specialParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(specialStart);
+    const specialDate = `${specialParts.find(part => part.type === 'year')!.value}-${specialParts.find(part => part.type === 'month')!.value}-${specialParts.find(part => part.type === 'day')!.value}`;
+    const namedSpecial = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/routes/${route.routeId}/fares`, { method: 'POST', headers, body: JSON.stringify({ type: 'Special', name: `[Prueba] Feriado ${suffix}`, validFrom: specialDate, validTo: specialDate, price: 95, currency: 'PEN' }) });
+    expect(namedSpecial.status).toBe(201);
+    expect((await namedSpecial.json() as { name: string }).name).toContain('[Prueba]');
 
     const modelsResponse = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/vehicle-models`, { headers });
     const models = await modelsResponse.json() as Array<{ vehicleModelId: string; isActive: boolean }>;
@@ -52,6 +67,18 @@ describe('agency catalog HTTP contract', () => {
     const trip = await tripResponse.json() as { tripId: string; price: number; vehicleDisplayName: string };
     expect(trip.price).toBe(82);
     expect(trip.vehicleDisplayName).toContain('[Prueba]');
+
+    const dateParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(Date.now() + 4 * 86_400_000));
+    const getPart = (type: Intl.DateTimeFormatPartTypes) => dateParts.find(part => part.type === type)!.value;
+    const batchDate = `${getPart('year')}-${getPart('month')}-${getPart('day')}`;
+    const batchWeekday = new Date(`${batchDate}T12:00:00Z`).getUTCDay();
+    const batchBody = { routeId: route.routeId, vehicleId: vehicle.vehicleId, fromDate: batchDate, toDate: batchDate, weekdays: [batchWeekday], departureTimes: ['18:00'], durationMinutes: 60, dryRun: true };
+    const preview = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/trips/batch`, { method: 'POST', headers, body: JSON.stringify(batchBody) });
+    expect(preview.status).toBe(200);
+    expect((await preview.json() as { dryRun: boolean; candidates: unknown[] }).dryRun).toBe(true);
+    const committedBatch = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/trips/batch`, { method: 'POST', headers, body: JSON.stringify({ ...batchBody, dryRun: false }) });
+    expect(committedBatch.status).toBe(200);
+    expect((await committedBatch.json() as { dryRun: boolean; created: unknown[] }).created.length).toBe(1);
 
     const overlap = await fetch(`${baseUrl}/api/v1/admin/agencies/${agencyId}/trips`, { method: 'POST', headers, body: JSON.stringify(schedule) });
     expect(overlap.status).toBe(409);

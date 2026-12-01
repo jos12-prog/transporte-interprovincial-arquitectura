@@ -9,13 +9,14 @@ public sealed class Fare
     public DateOnly ValidFrom { get; private set; }
     public DateOnly? ValidTo { get; private set; }
     public decimal Price { get; private set; }
+    public string? Name { get; private set; }
     public string Currency { get; private set; } = "PEN";
     public bool IsActive { get; private set; } = true;
 
     private Fare() { }
 
     public Fare(Guid id, Guid companyId, Guid routeId, FareType type, DateOnly validFrom,
-        DateOnly? validTo, decimal price, string currency = "PEN")
+        DateOnly? validTo, decimal price, string currency = "PEN", string? name = null)
     {
         if (id == Guid.Empty || companyId == Guid.Empty || routeId == Guid.Empty)
         {
@@ -24,6 +25,7 @@ public sealed class Fare
 
         ValidatePeriod(validFrom, validTo);
         ValidatePrice(price);
+        ValidateName(type, name);
         Id = id;
         CompanyId = companyId;
         RouteId = routeId;
@@ -32,6 +34,7 @@ public sealed class Fare
         ValidTo = validTo;
         Price = price;
         Currency = Route.RequiredText(currency, nameof(currency)).ToUpperInvariant();
+        Name = NormalizeName(name);
     }
 
     public bool AppliesTo(DateOnly date) => IsActive && date >= ValidFrom && (!ValidTo.HasValue || date <= ValidTo.Value);
@@ -63,14 +66,16 @@ public sealed class Fare
         (!ValidTo.HasValue || other.ValidFrom <= ValidTo.Value) &&
         (!other.ValidTo.HasValue || ValidFrom <= other.ValidTo.Value);
 
-    public void Update(DateOnly validFrom, DateOnly? validTo, decimal price, string currency)
+    public void Update(DateOnly validFrom, DateOnly? validTo, decimal price, string currency, string? name = null)
     {
         ValidatePeriod(validFrom, validTo);
         ValidatePrice(price);
+        ValidateName(Type, name);
         ValidFrom = validFrom;
         ValidTo = validTo;
         Price = price;
         Currency = Route.RequiredText(currency, nameof(currency)).ToUpperInvariant();
+        Name = NormalizeName(name);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;
@@ -90,4 +95,14 @@ public sealed class Fare
             throw new ArgumentOutOfRangeException(nameof(price), "Fare price must be greater than zero.");
         }
     }
+
+    private static void ValidateName(FareType type, string? name)
+    {
+        if (type == FareType.Special && string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("A special fare requires a name.", nameof(name));
+        if (name is not null && (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 60))
+            throw new ArgumentException("Fare name must contain 1 to 60 characters.", nameof(name));
+    }
+
+    private static string? NormalizeName(string? name) => name?.Trim();
 }

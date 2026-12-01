@@ -62,6 +62,31 @@ public sealed class AgencyCatalogAdminApiTests
         Assert.Equal(HttpStatusCode.Created, routeResponse.StatusCode);
         var route = await routeResponse.Content.ReadFromJsonAsync<RouteDto>();
         Assert.NotNull(route);
+        var concurrentOrigin = prefix + " Concurrente";
+        using var concurrentRouteResponses = new HttpResponseMessageList(await Task.WhenAll(new[]
+        {
+            client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes", new { originCity = concurrentOrigin, destinationCity = prefix + " Destino concurrente" }),
+            client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes", new { originCity = concurrentOrigin.ToLowerInvariant(), destinationCity = (prefix + " Destino concurrente").ToUpperInvariant() })
+        }));
+        Assert.Single(concurrentRouteResponses.Items, response => response.StatusCode == HttpStatusCode.Created);
+        Assert.Single(concurrentRouteResponses.Items, response => response.StatusCode == HttpStatusCode.Conflict);
+        using var normalizedDuplicate = await client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes", new
+        {
+            originCity = route!.OriginCity.ToLowerInvariant(),
+            destinationCity = route.DestinationCity.ToUpperInvariant()
+        });
+        Assert.Equal(HttpStatusCode.Conflict, normalizedDuplicate.StatusCode);
+        Assert.Equal("application/problem+json", normalizedDuplicate.Content.Headers.ContentType?.MediaType);
+        using var deactivateRoute = await client.PatchAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes/{route.RouteId}/active", new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivateRoute.StatusCode);
+        using var inactiveDuplicate = await client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes", new
+        {
+            originCity = route.OriginCity.ToLowerInvariant(),
+            destinationCity = route.DestinationCity.ToUpperInvariant()
+        });
+        Assert.Equal(HttpStatusCode.Conflict, inactiveDuplicate.StatusCode);
+        using var reactivateRoute = await client.PatchAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes/{route.RouteId}/active", new { isActive = true });
+        Assert.Equal(HttpStatusCode.OK, reactivateRoute.StatusCode);
         var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime);
         using var fareResponse = await client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/routes/{route!.RouteId}/fares", new { type = "Base", validFrom = today.AddDays(-1), validTo = (DateOnly?)null, price = 80m, currency = "PEN" });
         Assert.Equal(HttpStatusCode.Created, fareResponse.StatusCode);
@@ -83,6 +108,29 @@ public sealed class AgencyCatalogAdminApiTests
         Assert.Equal(80m, trip!.Price);
         Assert.All(scheduleResponses.Items.Where(response => response.StatusCode == HttpStatusCode.Conflict), response =>
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType));
+
+        var limaToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Lima")).DateTime);
+        var batchDate = limaToday.AddDays(4);
+        var batchBody = new { routeId = route.RouteId, vehicleId = vehicle!.VehicleId, fromDate = batchDate, toDate = batchDate,
+            weekdays = new[] { (int)batchDate.DayOfWeek }, departureTimes = new[] { "18:00" }, durationMinutes = 60, dryRun = true };
+        using var batchPreviewResponse = await client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/trips/batch", batchBody);
+        Assert.True(batchPreviewResponse.StatusCode == HttpStatusCode.OK, await batchPreviewResponse.Content.ReadAsStringAsync());
+        var batchPreview = await batchPreviewResponse.Content.ReadFromJsonAsync<BatchResponse>();
+        Assert.True(batchPreview!.DryRun);
+        Assert.Single(batchPreview.Candidates);
+        Assert.Empty(batchPreview.Created);
+        using var batchCommitResponse = await client.PostAsJsonAsync($"/api/v1/admin/agencies/{agencyId}/trips/batch", new { batchBody.routeId, batchBody.vehicleId, batchBody.fromDate, batchBody.toDate, batchBody.weekdays, batchBody.departureTimes, batchBody.durationMinutes, dryRun = false });
+        Assert.Equal(HttpStatusCode.OK, batchCommitResponse.StatusCode);
+        var batchCommit = await batchCommitResponse.Content.ReadFromJsonAsync<BatchResponse>();
+        Assert.False(batchCommit!.DryRun);
+        Assert.Single(batchCommit.Created);
+        Assert.NotNull(batchCommit.Created[0].TripId);
+        await using (var tripScope = factory.Services.CreateAsyncScope())
+        {
+            var reservationsDb = tripScope.ServiceProvider.GetRequiredService<ReservationsDbContext>();
+            Assert.True(await reservationsDb.TripSeats.CountAsync(seat => seat.TripId == batchCommit.Created[0].TripId) > 0);
+        }
+
         var map = await client.GetFromJsonAsync<SeatMapDto>($"/api/v1/trips/{trip.TripId}/seats");
         var seatId = map!.Seats[0].TripSeatId;
         var passengerToken = await RegisterPassengerAsync(client);
@@ -104,10 +152,12 @@ public sealed class AgencyCatalogAdminApiTests
 
     private sealed record AuthResponse(string AccessToken);
     private sealed record AgencyDto(Guid AgencyId, string AgencyName, string City);
-    private sealed record RouteDto(Guid RouteId, bool IsActive);
+    private sealed record RouteDto(Guid RouteId, bool IsActive, string OriginCity, string DestinationCity);
     private sealed record ModelDto(Guid VehicleModelId, string Name);
     private sealed record VehicleDto(Guid VehicleId);
     private sealed record TripDto(Guid TripId, decimal Price, string Status);
+    private sealed record BatchResponse(bool DryRun, BatchTripDto[] Candidates, BatchTripDto[] Created, BatchTripDto[] Skipped);
+    private sealed record BatchTripDto(DateOnly ServiceDate, TimeOnly LocalDepartureTime, Guid? TripId, string? OmittedReason);
     private sealed record SeatMapDto(Guid TripId, SeatDto[] Seats);
     private sealed record SeatDto(Guid TripSeatId, int Number, string Status);
 

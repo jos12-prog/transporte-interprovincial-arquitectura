@@ -77,6 +77,23 @@ public sealed class VehicleModelAdminUseCaseTests
     }
 
     [Fact]
+    public async Task DeleteModelAllowsUnusedAndReportsVehicleCountWhenInUse()
+    {
+        var unused = Model("Unused", 4);
+        var used = Model("Used", 6);
+        var repository = new FakeRepository { VehicleCount = 2 };
+        repository.Seed(unused, used);
+        var useCase = new DeleteVehicleModelUseCase(repository);
+
+        var conflict = await Assert.ThrowsAsync<VehicleModelConflictException>(() => useCase.ExecuteAsync(used.Id));
+        Assert.Contains("2", conflict.Message);
+        repository.VehicleCount = 0;
+        await useCase.ExecuteAsync(unused.Id);
+        Assert.Null(await repository.GetVehicleModelAsync(unused.Id));
+        await Assert.ThrowsAsync<VehicleModelNotFoundException>(() => useCase.ExecuteAsync(unused.Id));
+    }
+
+    [Fact]
     public async Task GetVehicleModelsUsesOneBatchedInUseQueryToBuildDtos()
     {
         var repository = new FakeRepository();
@@ -116,6 +133,7 @@ public sealed class VehicleModelAdminUseCaseTests
     {
         private readonly List<VehicleModel> models = [];
         public bool IsInUse { get; init; }
+        public int VehicleCount { get; set; }
         public HashSet<Guid> UsedModelIds { get; } = [];
         public int BatchedInUseQueryCount { get; private set; }
         public int PerModelInUseQueryCount { get; private set; }
@@ -129,6 +147,11 @@ public sealed class VehicleModelAdminUseCaseTests
             BatchedInUseQueryCount++;
             return Task.FromResult<IReadOnlyCollection<Guid>>(UsedModelIds.ToArray());
         }
+        public Task<IReadOnlyDictionary<Guid, int>> GetVehicleCountsByModelAsync(CancellationToken cancellationToken = default)
+        {
+            BatchedInUseQueryCount++;
+            return Task.FromResult<IReadOnlyDictionary<Guid, int>>(UsedModelIds.ToDictionary(id => id, _ => Math.Max(1, VehicleCount)));
+        }
         public Task<bool> VehicleModelNameExistsAsync(string name, Guid? excludingId = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(models.Any(model => model.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && model.Id != excludingId));
         public Task<bool> IsVehicleModelInUseAsync(Guid id, CancellationToken cancellationToken = default)
@@ -136,11 +159,17 @@ public sealed class VehicleModelAdminUseCaseTests
             PerModelInUseQueryCount++;
             return Task.FromResult(IsInUse || UsedModelIds.Contains(id));
         }
+        public Task<int> GetVehicleCountAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(VehicleCount);
         public Task AddVehicleModelAsync(VehicleModel model, CancellationToken cancellationToken = default)
         {
             models.Add(model);
             return Task.CompletedTask;
         }
         public Task SaveVehicleModelAsync(VehicleModel model, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeleteVehicleModelAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            models.RemoveAll(model => model.Id == id);
+            return Task.CompletedTask;
+        }
     }
 }

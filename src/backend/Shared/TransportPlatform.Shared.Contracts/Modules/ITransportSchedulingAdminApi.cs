@@ -9,4 +9,5 @@ public interface ITransportSchedulingAdminApi
     Task<VehicleModelAdminDto> CreateVehicleModelAsync(SaveVehicleModelRequest request, CancellationToken cancellationToken = default);
     Task<VehicleModelAdminDto?> UpdateVehicleModelAsync(Guid vehicleModelId, SaveVehicleModelRequest request, CancellationToken cancellationToken = default);
     Task<VehicleModelAdminDto?> SetVehicleModelActiveAsync(Guid vehicleModelId, bool isActive, CancellationToken cancellationToken = default);
+    Task DeleteVehicleModelAsync(Guid vehicleModelId, CancellationToken cancellationToken = default);
 }

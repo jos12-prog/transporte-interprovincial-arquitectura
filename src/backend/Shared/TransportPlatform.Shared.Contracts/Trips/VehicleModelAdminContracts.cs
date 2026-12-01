@@ -9,7 +9,8 @@ public sealed record VehicleModelAdminDto(
     int Capacity,
     IReadOnlyList<SeatPositionContract> Seats,
     bool IsActive,
-    bool IsInUse);
+    bool IsInUse,
+    int VehicleCount = 0);
 
 public sealed record SaveVehicleModelRequest(
     string Name,

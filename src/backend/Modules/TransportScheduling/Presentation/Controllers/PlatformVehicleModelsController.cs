@@ -24,7 +24,7 @@ public sealed class PlatformVehicleModelsController(ITransportSchedulingAdminApi
     public async Task<IActionResult> Get(Guid vehicleModelId, CancellationToken cancellationToken)
     {
         var model = await scheduling.GetVehicleModelAsync(vehicleModelId, cancellationToken);
-        return model is null ? NotFound(Problem(statusCode: 404, title: "Modelo no encontrado.")) : Ok(model);
+        return model is null ? Problem(statusCode: 404, title: "Modelo no encontrado.") : Ok(model);
     }
 
     [HttpPost]
@@ -52,7 +52,7 @@ public sealed class PlatformVehicleModelsController(ITransportSchedulingAdminApi
         try
         {
             var model = await scheduling.UpdateVehicleModelAsync(vehicleModelId, request, cancellationToken);
-            return model is null ? NotFound(Problem(statusCode: 404, title: "Modelo no encontrado.")) : Ok(model);
+            return model is null ? Problem(statusCode: 404, title: "Modelo no encontrado.") : Ok(model);
         }
         catch (VehicleModelValidationException exception) { return Problem(statusCode: 400, title: "Modelo inválido.", detail: exception.Message); }
         catch (VehicleModelNotFoundException exception) { return Problem(statusCode: 404, title: "Modelo no encontrado.", detail: exception.Message); }
@@ -67,8 +67,29 @@ public sealed class PlatformVehicleModelsController(ITransportSchedulingAdminApi
         try
         {
             var model = await scheduling.SetVehicleModelActiveAsync(vehicleModelId, request.IsActive, cancellationToken);
-            return model is null ? NotFound(Problem(statusCode: 404, title: "Modelo no encontrado.")) : Ok(model);
+            return model is null ? Problem(statusCode: 404, title: "Modelo no encontrado.") : Ok(model);
         }
         catch (VehicleModelNotFoundException exception) { return Problem(statusCode: 404, title: "Modelo no encontrado.", detail: exception.Message); }
+    }
+
+    [HttpDelete("{vehicleModelId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(Guid vehicleModelId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await scheduling.DeleteVehicleModelAsync(vehicleModelId, cancellationToken);
+            return NoContent();
+        }
+        catch (VehicleModelNotFoundException exception) { return Problem(statusCode: 404, title: "Modelo no encontrado.", detail: exception.Message); }
+        catch (VehicleModelConflictException exception)
+        {
+            var result = Problem(statusCode: 409, title: "Conflicto de modelo.", detail: exception.Message);
+            if (result is ObjectResult objectResult && objectResult.Value is ProblemDetails details && exception.VehicleCount.HasValue)
+                details.Extensions["vehicleCount"] = exception.VehicleCount.Value;
+            return result;
+        }
     }
 }

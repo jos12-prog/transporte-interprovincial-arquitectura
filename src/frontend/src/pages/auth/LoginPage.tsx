@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthCard } from '@/components/auth/AuthCard';
 import { AuthField } from '@/components/auth/AuthField';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { SubmitButton, type SubmitState } from '@/components/auth/SubmitButton';
 import { login, roleHome, sessionNeedsPasswordChange } from '@/api/identity';
@@ -48,7 +49,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
         <form className="space-y-4" onSubmit={submit}>
           {staff ? <>
             <AuthField id="identifier" name="identifier" label="Correo corporativo" type="email" autoComplete="username" required />
-            <AuthField id="password" name="password" label="Contraseña" type="password" autoComplete="current-password" required />
+            <PasswordInput id="password" name="password" label="Contraseña" autoComplete="current-password" required inputClassName="auth-dark-input h-12 rounded-button border border-white/20 bg-white/[.05] px-3 text-sm text-white outline-none focus:border-accent-500 focus:ring-4 focus:ring-accent-500/15" wrapperClassName="text-[13px] font-semibold text-white/90" />
           </> : <>
             <label className="block text-[13px] font-semibold text-white/90" htmlFor="identifier">Correo o DNI
               <span className="relative mt-2 block">

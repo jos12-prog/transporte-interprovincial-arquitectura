@@ -55,6 +55,31 @@ public sealed class PlatformAdministrationApiTests
         var superAdmin = await login.Content.ReadFromJsonAsync<AuthResponse>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", superAdmin!.AccessToken);
 
+        using var missingCompany = await client.GetAsync($"/api/v1/admin/companies/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missingCompany.StatusCode);
+        Assert.Equal("application/problem+json", missingCompany.Content.Headers.ContentType?.MediaType);
+        using var missingModel = await client.GetAsync($"/api/v1/admin/vehicle-models/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missingModel.StatusCode);
+        Assert.Equal("application/problem+json", missingModel.Content.Headers.ContentType?.MediaType);
+
+        using var agencyClient = factory.CreateClient();
+        var agencyAdminLogin = await agencyClient.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            identifier = "admin.agencia@andesexpress.test",
+            password = "Integration-agencyadmin-password"
+        });
+        var agencyAdmin = await agencyAdminLogin.Content.ReadFromJsonAsync<AuthResponse>();
+        agencyClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", agencyAdmin!.AccessToken);
+        using var assignedAgencies = await agencyClient.GetAsync("/api/v1/staff/agencies");
+        Assert.Equal(HttpStatusCode.OK, assignedAgencies.StatusCode);
+        using var assignedJson = JsonDocument.Parse(await assignedAgencies.Content.ReadAsStringAsync());
+        var agencyId = assignedJson.RootElement[0].GetProperty("agencyId").GetGuid();
+        using var dashboard = await agencyClient.GetAsync($"/api/v1/admin/agencies/{agencyId}/dashboard");
+        Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+        using var foreignDashboard = await agencyClient.GetAsync($"/api/v1/admin/agencies/{Guid.NewGuid()}/dashboard");
+        Assert.Equal(HttpStatusCode.Forbidden, foreignDashboard.StatusCode);
+        Assert.Equal("application/problem+json", foreignDashboard.Content.Headers.ContentType?.MediaType);
+
         var companies = await client.GetFromJsonAsync<CompanyDto[]>("/api/v1/admin/companies");
         Assert.NotEmpty(companies!);
         var newTaxId = $"29{Random.Shared.Next(100_000_000, 999_999_999)}";
@@ -98,6 +123,18 @@ public sealed class PlatformAdministrationApiTests
             Assert.NotNull(seat.Column);
         }));
         var usedModel = Assert.Single(standardModels, model => model.Name == "Bus 1 piso");
+        using var deleteUsedModel = await client.DeleteAsync($"/api/v1/admin/vehicle-models/{usedModel.VehicleModelId}");
+        Assert.Equal(HttpStatusCode.Conflict, deleteUsedModel.StatusCode);
+        using (var deleteUsedModelProblem = JsonDocument.Parse(await deleteUsedModel.Content.ReadAsStringAsync()))
+            Assert.True(deleteUsedModelProblem.RootElement.GetProperty("vehicleCount").GetInt32() > 0);
+        using var createUnusedModel = await client.PostAsJsonAsync("/api/v1/admin/vehicle-models", new
+        {
+            name = $"Modelo temporal {Guid.NewGuid():N}", category = "Prueba", seats = new[] { new { number = 1, floor = 1, row = 1, column = 1 } }
+        });
+        Assert.Equal(HttpStatusCode.Created, createUnusedModel.StatusCode);
+        var unusedModel = await createUnusedModel.Content.ReadFromJsonAsync<ModelDto>();
+        using var deleteUnusedModel = await client.DeleteAsync($"/api/v1/admin/vehicle-models/{unusedModel!.VehicleModelId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteUnusedModel.StatusCode);
         var changedLayout = Enumerable.Range(1, usedModel.Capacity).Select(number => new
         {
             number, floor = 1, row = 100 + (number - 1) / 4, column = (number - 1) % 4 + 1

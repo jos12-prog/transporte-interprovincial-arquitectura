@@ -1,5 +1,18 @@
 const limaZone = 'America/Lima';
 
+export function limaDateKey(value: string | Date): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: limaZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(value instanceof Date ? value : new Date(value));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function formatLimaTime(value: string | Date): string {
+  const parts = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: limaZone }).formatToParts(value instanceof Date ? value : new Date(value));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
+  return `${part('hour')}:${part('minute')}`;
+}
+
 export function formatLimaTripDateTime(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   const parts = new Intl.DateTimeFormat('es-PE', {

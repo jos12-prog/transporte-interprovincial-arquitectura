@@ -18,8 +18,8 @@ public sealed class TransportSchedulingApi(
     public async Task<IReadOnlyList<VehicleModelAdminDto>> GetVehicleModelsAsync(bool activeOnly, CancellationToken cancellationToken = default)
     {
         var models = await AdminRepository.GetVehicleModelsAsync(activeOnly, cancellationToken);
-        var inUseIds = (await AdminRepository.GetVehicleModelIdsInUseAsync(cancellationToken)).ToHashSet();
-        return models.Select(model => ToDto(model, inUseIds.Contains(model.Id))).ToArray();
+        var vehicleCounts = await AdminRepository.GetVehicleCountsByModelAsync(cancellationToken);
+        return models.Select(model => ToDto(model, vehicleCounts.GetValueOrDefault(model.Id))).ToArray();
     }
 
     public async Task<VehicleModelAdminDto?> GetVehicleModelAsync(Guid vehicleModelId, CancellationToken cancellationToken = default)
@@ -45,6 +45,9 @@ public sealed class TransportSchedulingApi(
         var model = await new SetVehicleModelActiveUseCase(AdminRepository).ExecuteAsync(vehicleModelId, isActive, cancellationToken);
         return await ToDtoAsync(model, cancellationToken);
     }
+
+    public Task DeleteVehicleModelAsync(Guid vehicleModelId, CancellationToken cancellationToken = default) =>
+        new DeleteVehicleModelUseCase(AdminRepository).ExecuteAsync(vehicleModelId, cancellationToken);
 
     public async Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
         TripSearchCriteria criteria,
@@ -82,14 +85,15 @@ public sealed class TransportSchedulingApi(
         tripSearchRepository.GetOnlineTripPaymentDetailsAsync(tripId, cancellationToken);
 
     private async Task<VehicleModelAdminDto> ToDtoAsync(VehicleModel model, CancellationToken cancellationToken) =>
-        ToDto(model, await AdminRepository.IsVehicleModelInUseAsync(model.Id, cancellationToken));
+        ToDto(model, await AdminRepository.GetVehicleCountAsync(model.Id, cancellationToken));
 
-    private static VehicleModelAdminDto ToDto(VehicleModel model, bool inUse) => new(
+    private static VehicleModelAdminDto ToDto(VehicleModel model, int vehicleCount) => new(
             model.Id,
             model.Name,
             model.Category,
             model.Capacity,
             model.SeatLayout.Seats.Select(seat => new SeatPositionContract(seat.Number, seat.Floor, seat.Row, seat.Column)).ToArray(),
             model.IsActive,
-            inUse);
+            vehicleCount > 0,
+            vehicleCount);
 }

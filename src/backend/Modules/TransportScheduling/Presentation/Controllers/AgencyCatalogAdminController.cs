@@ -25,10 +25,10 @@ public sealed class AgencyCatalogAdminController(IAgencyCatalogAdminApi catalog,
         await Execute(async () => Created("", await catalog.CreateRouteAsync(request, Scope(agencyId), ct)));
     [HttpPut("routes/{id:guid}")]
     public async Task<IActionResult> UpdateRoute(Guid agencyId, Guid id, SaveRouteRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.UpdateRouteAsync(id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.UpdateRouteAsync(id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Ruta no encontrada."));
     [HttpPatch("routes/{id:guid}/active")]
     public async Task<IActionResult> SetRouteActive(Guid agencyId, Guid id, SetActiveRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.SetRouteActiveAsync(id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.SetRouteActiveAsync(id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Ruta no encontrada."));
 
     [HttpGet("vehicles")]
     public Task<IReadOnlyList<VehicleAdminDto>> Vehicles(Guid agencyId, CancellationToken ct) => catalog.GetVehiclesAsync(Scope(agencyId), ct);
@@ -37,10 +37,10 @@ public sealed class AgencyCatalogAdminController(IAgencyCatalogAdminApi catalog,
         await Execute(async () => Created("", await catalog.CreateVehicleAsync(request, Scope(agencyId), ct)));
     [HttpPut("vehicles/{id:guid}")]
     public async Task<IActionResult> UpdateVehicle(Guid agencyId, Guid id, SaveVehicleRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.UpdateVehicleAsync(id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.UpdateVehicleAsync(id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Vehículo no encontrado."));
     [HttpPatch("vehicles/{id:guid}/active")]
     public async Task<IActionResult> SetVehicleActive(Guid agencyId, Guid id, SetActiveRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.SetVehicleActiveAsync(id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.SetVehicleActiveAsync(id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Vehículo no encontrado."));
 
     [HttpGet("routes/{routeId:guid}/fares")]
     public Task<IReadOnlyList<FareAdminDto>> Fares(Guid agencyId, Guid routeId, CancellationToken ct) => catalog.GetFaresAsync(routeId, Scope(agencyId), ct);
@@ -49,10 +49,10 @@ public sealed class AgencyCatalogAdminController(IAgencyCatalogAdminApi catalog,
         await Execute(async () => Created("", await catalog.CreateFareAsync(routeId, request, Scope(agencyId), ct)));
     [HttpPut("routes/{routeId:guid}/fares/{id:guid}")]
     public async Task<IActionResult> UpdateFare(Guid agencyId, Guid routeId, Guid id, SaveFareRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.UpdateFareAsync(routeId, id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.UpdateFareAsync(routeId, id, request, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Tarifa no encontrada."));
     [HttpPatch("routes/{routeId:guid}/fares/{id:guid}/active")]
     public async Task<IActionResult> SetFareActive(Guid agencyId, Guid routeId, Guid id, SetActiveRequest request, CancellationToken ct) =>
-        await Execute(async () => (await catalog.SetFareActiveAsync(routeId, id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.SetFareActiveAsync(routeId, id, request.IsActive, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Tarifa no encontrada."));
 
     [HttpGet("trips")]
     public Task<IReadOnlyList<TripAdminDto>> Trips(Guid agencyId, CancellationToken ct) => catalog.GetTripsAsync(Scope(agencyId), ct);
@@ -61,7 +61,16 @@ public sealed class AgencyCatalogAdminController(IAgencyCatalogAdminApi catalog,
         await Execute(async () => Created("", await catalog.ScheduleTripAsync(request, Scope(agencyId), ct)));
     [HttpPost("trips/{id:guid}/cancel")]
     public async Task<IActionResult> CancelTrip(Guid agencyId, Guid id, CancellationToken ct) =>
-        await Execute(async () => (await catalog.CancelTripAsync(id, Scope(agencyId), ct)) is { } dto ? Ok(dto) : NotFound());
+        await Execute(async () => (await catalog.CancelTripAsync(id, Scope(agencyId), ct)) is { } dto ? Ok(dto) : Problem(statusCode: 404, title: "Viaje no encontrado."));
+
+    /// <summary>Previsualiza o programa un conjunto de salidas recurrentes de forma independiente por candidato.</summary>
+    [HttpPost("trips/batch")]
+    [ProducesResponseType(typeof(ScheduleTripBatchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ScheduleTripsBatch(Guid agencyId, ScheduleTripBatchRequest request, CancellationToken ct) =>
+        await Execute(async () => Ok(await catalog.ScheduleTripsBatchAsync(request, Scope(agencyId), ct)));
 
     private AdminAgencyScope Scope(Guid agencyId) => Guid.TryParse(User.FindFirstValue("company_id"), out var companyId)
         ? new AdminAgencyScope(companyId, agencyId)

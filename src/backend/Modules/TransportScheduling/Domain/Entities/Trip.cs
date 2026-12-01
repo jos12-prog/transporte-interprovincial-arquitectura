@@ -82,4 +82,11 @@ public sealed class Trip
     }
 
     public void Cancel() => Status = TripStatus.Cancelled;
+
+    public void UpdateFareSnapshot(decimal price, string currency)
+    {
+        if (price <= 0) throw new ArgumentOutOfRangeException(nameof(price), "Trip price must be greater than zero.");
+        Price = price;
+        Currency = Route.RequiredText(currency, nameof(currency)).ToUpperInvariant();
+    }
 }

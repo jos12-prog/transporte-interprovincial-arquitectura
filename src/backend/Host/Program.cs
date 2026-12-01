@@ -28,6 +28,7 @@ using TransportPlatform.Shared.Infrastructure;
 using TransportPlatform.Host;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Host.UsePlatformSerilog();
 builder.Services.AddSharedInfrastructure(builder.Configuration);
 builder.Services.AddIdentityAccessInfrastructure(builder.Configuration);
@@ -74,6 +75,9 @@ builder.Services.AddCompaniesAgenciesInfrastructure(builder.Configuration);
 builder.Services.AddTransportSchedulingInfrastructure(builder.Configuration);
 builder.Services.AddReservationsInfrastructure(builder.Configuration);
 builder.Services.AddScoped<TransportPlatform.Modules.TransportScheduling.Application.Contracts.ITripSchedulingCoordinator, EfTripSchedulingCoordinator>();
+builder.Services.AddScoped<EfTripFareRepricingCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Modules.TransportScheduling.Application.Contracts.ITripFareRepricingCoordinator>(sp => sp.GetRequiredService<EfTripFareRepricingCoordinator>());
+builder.Services.AddScoped<TransportPlatform.Modules.TransportScheduling.Application.Contracts.IFareChangeCoordinator>(sp => sp.GetRequiredService<EfTripFareRepricingCoordinator>());
 builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Modules.ITripReservationGuard, EfTripReservationGuard>();
 builder.Services.AddSalesPaymentsInfrastructure(builder.Configuration);
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.UseCases.CreateCounterSaleUseCase>();
@@ -87,6 +91,11 @@ builder.Services.AddScoped<TransportPlatform.Modules.IdentityAccess.Application.
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTripReader, EfCounterSaleTripReader>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSalesReadRepository, EfCounterSalesReadRepository>();
 builder.Services.AddQueriesReportsInfrastructure(builder.Configuration);
+builder.Services.AddScoped<EfAgencyDashboardContracts>();
+builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Administration.IAgencyDashboardTripsApi>(sp => sp.GetRequiredService<EfAgencyDashboardContracts>());
+builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Administration.IAgencyDashboardReservationsApi>(sp => sp.GetRequiredService<EfAgencyDashboardContracts>());
+builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Administration.IAgencyDashboardSalesApi>(sp => sp.GetRequiredService<EfAgencyDashboardContracts>());
+builder.Services.AddScoped<TransportPlatform.Modules.QueriesReports.Application.UseCases.GetAgencyDashboardUseCase>();
 builder.Services.AddAuditNotificationsInfrastructure(builder.Configuration);
 builder.Services.AddControllers()
     .AddApplicationPart(typeof(TransportPlatform.Modules.IdentityAccess.Presentation.PresentationAssemblyMarker).Assembly)
