@@ -49,6 +49,6 @@
 ## 6. Verificación integrada
 
 - [x] 6.1 Completar Integration de migración, dashboard (aislamiento EQ-03), batch preview/commit, tarifa y viajes con holds/ventas, ruta duplicada y borrado de modelo; ejecutar la suite Integration con PostgreSQL Testcontainers.
-- [ ] 6.2 Actualizar Jest API y `tests/postman/RutaAndina-Sprint2.postman_collection.json` para dashboard, lote dryRun/creación, tarifas nombradas, duplicados normalizados y eliminación 204/409; validar JSON, ejecutar Jest API y Newman.
-- [ ] 6.3 Verificar que CI ejecute las pruebas nuevas y publique los reportes de cobertura, sin agregar umbrales que hagan fallar CI, y confirmar los jobs relevantes en verde.
-- [ ] 6.4 Ejecutar `dotnet build`, Unit, Architecture e Integration, `npm run lint`, `npm run build`, Jest frontend con cobertura, Jest API, Newman y `openspec validate --all --strict`; resolver fallos antes de cerrar el change.
+- [x] 6.2 Actualizar Jest API y `tests/postman/RutaAndina-Sprint2.postman_collection.json` para dashboard, lote dryRun/creación, tarifas nombradas, duplicados normalizados y eliminación 204/409; validar JSON, ejecutar Jest API y Newman.
+- [x] 6.3 Verificar que CI ejecute las pruebas nuevas y publique los reportes de cobertura, sin agregar umbrales que hagan fallar CI, y confirmar los jobs relevantes en verde.
+- [x] 6.4 Ejecutar `dotnet build`, Unit, Architecture e Integration, `npm run lint`, `npm run build`, Jest frontend con cobertura, Jest API, Newman y `openspec validate --all --strict`; resolver fallos antes de cerrar el change.
