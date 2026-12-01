@@ -116,7 +116,7 @@ Cada venta SHALL tener un código legible y único; cada asiento SHALL tener un 
 
 #### Scenario: Imprimir o enviar por WhatsApp
 - **WHEN** se muestra la confirmación de venta
-- **THEN** `Imprimir` abre el PDF y `Nueva venta` inicia otro flujo; `Enviar por WhatsApp` aparece deshabilitado con el texto `Disponible próximamente`.
+- **THEN** `Imprimir` abre el PDF y `Nueva venta` inicia otro flujo; si se otorgó consentimiento se muestra un mensaje por celular notificado enmascarado con solo sus tres últimos dígitos, y si no se otorgó se muestra `No se envió por WhatsApp`.
 
 ### Requirement: Consulta de operaciones propias
 La API SHALL permitir consultar las ventas del usuario autenticado por fecha, estado y método, con importes agregados por método y total del día.
@@ -153,3 +153,22 @@ La respuesta de salidas SHALL incluir el origen de cada viaje junto con su desti
 #### Scenario: Consultar origen y destino
 - **WHEN** el personal consulta las salidas de una agencia para una fecha
 - **THEN** cada salida incluye `origin` con el origen de la ruta asociada al viaje y la interfaz presenta la ruta como «Origen – Destino».
+
+### Requirement: Consentimiento de WhatsApp en ventas de ventanilla
+La solicitud de venta SHALL aceptar `whatsappConsent` opcional, cuyo valor predeterminado es `false`, y la interfaz SHALL permitir registrar el consentimiento del pasajero para recibir el pasaje por WhatsApp.
+
+#### Scenario: Cobrar con consentimiento
+- **WHEN** el agente confirma una venta con el consentimiento marcado
+- **THEN** la solicitud incluye `whatsappConsent: true` y MI05 persiste en la misma transacción un evento `CounterSaleWhatsappRequested` por cada celular normalizado distinto, sin alterar el evento `CounterSaleCompleted`.
+
+#### Scenario: Cobrar sin consentimiento o con un cliente anterior
+- **WHEN** el agente desmarca el consentimiento o un cliente omite el campo
+- **THEN** el valor se interpreta como `false`, no se crea ningún `CounterSaleWhatsappRequested` y la venta y `CounterSaleCompleted` conservan su comportamiento actual.
+
+#### Scenario: Agrupar pasajeros por celular
+- **WHEN** una venta consentida contiene varios pasajeros con el mismo celular normalizado
+- **THEN** se crea un solo evento para ese celular con el primer nombre del primer pasajero del grupo y los números de asiento de todos los pasajeros del grupo.
+
+#### Scenario: Proteger los datos del evento de WhatsApp presencial
+- **WHEN** MI05 persiste `CounterSaleWhatsappRequested`
+- **THEN** el payload tiene la forma de `OnlineSaleConfirmed` (`saleCode` y `notification`) e incluye solo consentimiento y fecha UTC, primer nombre, celular de contacto, origen, destino, salida UTC, asientos del grupo y código de venta; no incluye DNI, apellidos, correo ni montos.
