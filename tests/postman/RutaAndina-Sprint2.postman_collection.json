@@ -560,8 +560,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('loginRequestCounter', '0');",
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
+                  "pm.collectionVariables.set('loginRequestCounter', '0');"
                 ]
               }
             },
@@ -663,9 +662,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -807,9 +804,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -1646,9 +1641,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -2140,9 +2133,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
-                ]
+                "exec": []
               }
             },
             {
@@ -2248,9 +2239,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
-                ]
+                "exec": []
               }
             },
             {
@@ -2473,9 +2462,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3107,9 +3094,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3210,9 +3195,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const count = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(count));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3316,7 +3299,6 @@
             {
               "script": {
                 "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));",
                   "pm.collectionVariables.set('lockedIdentifier', 'postman-locked-' + Date.now() + '@example.test');"
                 ],
                 "type": "text/javascript"
@@ -3364,9 +3346,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3410,9 +3390,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3456,9 +3434,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3502,9 +3478,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3548,9 +3522,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {
@@ -3644,9 +3616,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "const loginCount = Number(pm.collectionVariables.get('loginRequestCounter') || '0') + 1; pm.collectionVariables.set('loginRequestCounter', String(loginCount));"
-                ]
+                "exec": []
               }
             },
             {

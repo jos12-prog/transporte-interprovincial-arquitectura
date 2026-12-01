@@ -46,7 +46,7 @@ public sealed class StaffAccountsController(
     public async Task<IActionResult> UpdateAdministrator(Guid userId, [FromBody] UpdateStaffRequest request, CancellationToken cancellationToken)
     {
         var existing = await users.FindByIdAsync(userId, cancellationToken);
-        if (existing?.Role != IdentityRoles.AgencyAdmin) return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+        if (existing?.Role != IdentityRoles.AgencyAdmin) return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await updateStaff.ExecuteAsync(new UpdateStaffAccountCommand(userId, request.Details,
             existing.CompanyId!.Value, request.AgencyIds), cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
@@ -57,7 +57,7 @@ public sealed class StaffAccountsController(
     public async Task<IActionResult> SetAdministratorActive(Guid userId, [FromBody] SetStaffActiveRequest request, CancellationToken cancellationToken)
     {
         var existing = await users.FindByIdAsync(userId, cancellationToken);
-        if (existing?.Role != IdentityRoles.AgencyAdmin) return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+        if (existing?.Role != IdentityRoles.AgencyAdmin) return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await setActive.ExecuteAsync(userId, request.IsActive, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
     }
@@ -67,7 +67,7 @@ public sealed class StaffAccountsController(
     public async Task<IActionResult> ResetAdministratorPassword(Guid userId, CancellationToken cancellationToken)
     {
         var existing = await users.FindByIdAsync(userId, cancellationToken);
-        if (existing?.Role != IdentityRoles.AgencyAdmin) return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+        if (existing?.Role != IdentityRoles.AgencyAdmin) return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await resetPassword.ExecuteAsync(userId, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
     }
@@ -101,7 +101,7 @@ public sealed class StaffAccountsController(
         var existing = await users.FindByIdAsync(userId, cancellationToken);
         if (existing?.Role != IdentityRoles.Agent || existing.CompanyId != companyId ||
             !existing.AgencyAssignments.Any(assignment => assignment.AgencyId == agencyId))
-            return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+            return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await updateStaff.ExecuteAsync(new UpdateStaffAccountCommand(userId, details, companyId, [agencyId]), cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
     }
@@ -113,7 +113,7 @@ public sealed class StaffAccountsController(
     {
         var existing = await users.FindByIdAsync(userId, cancellationToken);
         if (existing?.Role != IdentityRoles.Agent || !existing.AgencyAssignments.Any(assignment => assignment.AgencyId == agencyId))
-            return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+            return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await setActive.ExecuteAsync(userId, request.IsActive, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
     }
@@ -124,7 +124,7 @@ public sealed class StaffAccountsController(
     {
         var existing = await users.FindByIdAsync(userId, cancellationToken);
         if (existing?.Role != IdentityRoles.Agent || !existing.AgencyAssignments.Any(assignment => assignment.AgencyId == agencyId))
-            return NotFound(Problem(statusCode: 404, title: "Usuario no encontrado."));
+            return Problem(statusCode: 404, title: "Usuario no encontrado.");
         var result = await resetPassword.ExecuteAsync(userId, cancellationToken);
         return result.Succeeded ? Ok(result.Value) : IdentityProblem(result.Failure!.Value, result.Detail);
     }
