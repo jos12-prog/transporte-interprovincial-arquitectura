@@ -559,9 +559,7 @@
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('loginRequestCounter', '0');"
-                ]
+                "exec": []
               }
             },
             {
