@@ -26,7 +26,8 @@ public sealed record CreateCounterSaleRequest(
     IReadOnlyList<CounterSalePassengerInput> Passengers,
     PaymentMethod PaymentMethod,
     decimal? AmountReceived,
-    string? OperationCode);
+    string? OperationCode,
+    bool WhatsappConsent = false);
 
 public sealed record CounterSaleTicketResult(
     Guid ReservationSeatId,

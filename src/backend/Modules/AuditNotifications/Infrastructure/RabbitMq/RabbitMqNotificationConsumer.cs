@@ -76,6 +76,7 @@ public sealed class RabbitMqNotificationConsumer(IServiceScopeFactory scopes, IC
         }, cancellationToken: cancellationToken);
         await channel.QueueDeclareAsync(DeadQueue, true, false, false, null, cancellationToken: cancellationToken);
         await channel.QueueBindAsync(MainQueue, EventsExchange, "OnlineSaleConfirmed", cancellationToken: cancellationToken);
+        await channel.QueueBindAsync(MainQueue, EventsExchange, "CounterSaleWhatsappRequested", cancellationToken: cancellationToken);
         await channel.QueueBindAsync(RetryQueue, RetryExchange, "retry", cancellationToken: cancellationToken);
         await channel.QueueBindAsync(DeadQueue, DeadExchange, "dead", cancellationToken: cancellationToken);
     }
@@ -134,22 +135,82 @@ public sealed class RabbitMqNotificationConsumer(IServiceScopeFactory scopes, IC
         return 0;
     }
 
-    private static OnlineSaleConfirmedNotification ParseEvent(byte[] body, Guid messageId)
+    public static OnlineSaleConfirmedNotification ParseEvent(byte[] body, Guid messageId)
     {
         using var json = JsonDocument.Parse(body);
         var root = json.RootElement;
-        var saleCode = root.GetProperty("saleCode").GetString() ?? string.Empty;
-        if (!root.TryGetProperty("notification", out var notification) || notification.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        var saleCode = ReadRequiredString(root, "saleCode");
+        var notification = GetPropertyIgnoreCase(root, "notification");
+        if (notification.ValueKind == JsonValueKind.Null)
             return new OnlineSaleConfirmedNotification(messageId, saleCode, false, null, null, string.Empty,
                 string.Empty, DateTimeOffset.UtcNow, []);
+
+        if (notification.ValueKind != JsonValueKind.Object)
+            throw new JsonException("The notification field must be an object or null.");
+
+        var consent = GetPropertyIgnoreCase(notification, "whatsappConsent");
+        if (consent.ValueKind is not JsonValueKind.True and not JsonValueKind.False)
+            throw new JsonException("The whatsappConsent field must be a boolean.");
+
+        // Sin consentimiento, OnlineSaleConfirmed trae WhatsappConsentAtUtc = null: debe terminar en Skipped, no en dead-letter.
+        var passengerFirstName = ReadNullableString(notification, "passengerFirstName");
+        var contactPhone = ReadNullableString(notification, "contactPhone");
+        var origin = ReadRequiredString(notification, "origin");
+        var destination = ReadRequiredString(notification, "destination");
+        var departureAtUtc = ReadRequiredDateTimeOffset(notification, "departureAtUtc");
+        var seats = GetPropertyIgnoreCase(notification, "seatNumbers");
+        if (seats.ValueKind != JsonValueKind.Array)
+            throw new JsonException("The seatNumbers field must be an array.");
+
+        var seatNumbers = new List<int>();
+        foreach (var seat in seats.EnumerateArray())
+        {
+            if (seat.ValueKind != JsonValueKind.Number || !seat.TryGetInt32(out var seatNumber))
+                throw new JsonException("Each seatNumbers item must be an integer.");
+            seatNumbers.Add(seatNumber);
+        }
+
         return new OnlineSaleConfirmedNotification(messageId, saleCode,
-            notification.TryGetProperty("whatsappConsent", out var consent) && consent.GetBoolean(),
-            ReadString(notification, "passengerFirstName"), ReadString(notification, "contactPhone"),
-            ReadString(notification, "origin") ?? string.Empty, ReadString(notification, "destination") ?? string.Empty,
-            notification.GetProperty("departureAtUtc").GetDateTimeOffset(),
-            notification.GetProperty("seatNumbers").EnumerateArray().Select(value => value.GetInt32()).ToArray());
+            consent.GetBoolean(), passengerFirstName, contactPhone, origin, destination, departureAtUtc, seatNumbers);
     }
 
-    private static string? ReadString(JsonElement json, string name) =>
-        json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static JsonElement GetPropertyIgnoreCase(JsonElement json, string name)
+    {
+        if (json.ValueKind != JsonValueKind.Object)
+            throw new JsonException($"The JSON value containing '{name}' must be an object.");
+
+        foreach (var property in json.EnumerateObject())
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                return property.Value;
+
+        throw new JsonException($"The required '{name}' field is missing.");
+    }
+
+    private static string ReadRequiredString(JsonElement json, string name)
+    {
+        var value = GetPropertyIgnoreCase(json, name);
+        if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } text)
+            throw new JsonException($"The '{name}' field must be a string.");
+        return text;
+    }
+
+    private static string? ReadNullableString(JsonElement json, string name)
+    {
+        var value = GetPropertyIgnoreCase(json, name);
+        if (value.ValueKind == JsonValueKind.Null)
+            return null;
+        if (value.ValueKind != JsonValueKind.String)
+            throw new JsonException($"The '{name}' field must be a string or null.");
+        return value.GetString();
+    }
+
+    private static DateTimeOffset ReadRequiredDateTimeOffset(JsonElement json, string name)
+    {
+        var value = GetPropertyIgnoreCase(json, name);
+        if (value.ValueKind != JsonValueKind.String ||
+            !DateTimeOffset.TryParse(value.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var parsed))
+            throw new JsonException($"The '{name}' field must be a valid date-time with offset.");
+        return parsed;
+    }
 }

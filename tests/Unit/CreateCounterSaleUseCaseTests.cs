@@ -26,6 +26,16 @@ public sealed class CreateCounterSaleUseCaseTests
         Assert.Equal(AgentId, coordinator.CreatedAgentId);
         Assert.Equal(2, coordinator.CreatedRequest!.TripSeatIds.Count);
         Assert.Equal("Ana", coordinator.CreatedRequest.Passengers[0].FirstNames);
+        Assert.False(coordinator.CreatedRequest.WhatsappConsent);
+    }
+
+    [Fact]
+    public async Task PreservesExplicitWhatsappConsentOnCounterSaleRequest()
+    {
+        var coordinator = new FakeCoordinator();
+        await CreateUseCase(coordinator).ExecuteAsync(AgencyId, Actor(), Request(whatsappConsent: true));
+
+        Assert.True(coordinator.CreatedRequest!.WhatsappConsent);
     }
 
     [Fact]
@@ -130,10 +140,11 @@ public sealed class CreateCounterSaleUseCaseTests
         string? operationCode = null,
         Guid? clientRequestId = null,
         Guid[]? seatIds = null,
-        IReadOnlyList<CounterSalePassengerInput>? passengers = null) => new(
+        IReadOnlyList<CounterSalePassengerInput>? passengers = null,
+        bool whatsappConsent = false) => new(
             clientRequestId ?? Guid.NewGuid(), TripId, seatIds ?? [Guid.NewGuid(), Guid.NewGuid()],
             passengers ?? [new("12345678", " Ana ", " Pérez ", "987654321"), new("87654321", "Luis", "Díaz", "987654321")],
-            method, amountReceived, operationCode);
+            method, amountReceived, operationCode, whatsappConsent);
 
     private static CounterSaleTripSnapshot TripSnapshot(Guid? agencyId = null, DateTimeOffset? departureAt = null) =>
         new(TripId, CompanyId, agencyId ?? AgencyId, departureAt ?? Now.AddHours(1), 40m, "PEN", true);

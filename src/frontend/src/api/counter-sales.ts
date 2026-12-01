@@ -39,6 +39,7 @@ export interface CounterSaleRequest {
   paymentMethod: CounterPaymentMethod;
   amountReceived?: number | null;
   operationCode?: string | null;
+  whatsappConsent: boolean;
 }
 
 export interface CounterSaleResult {

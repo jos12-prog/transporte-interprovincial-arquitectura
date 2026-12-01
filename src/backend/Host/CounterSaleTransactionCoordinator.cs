@@ -141,6 +141,21 @@ public sealed class CounterSaleTransactionCoordinator(
             });
             sales.OutboxMessages.Add(new OutboxMessage(Guid.NewGuid(), "CounterSaleCompleted", safePayload, sale.CreatedAtUtc));
 
+            var whatsappCandidates = request.TripSeatIds.Select((seatId, index) =>
+            {
+                var passenger = request.Passengers[index];
+                var seat = lockedSeats.Single(item => item.Id == seatId);
+                return new CounterSaleWhatsappCandidate(seat.SeatNumber, passenger.FirstNames, passenger.Phone);
+            });
+            sales.OutboxMessages.AddRange(CounterSaleWhatsappNotificationBuilder.Build(
+                request.WhatsappConsent,
+                sale.Code,
+                sale.CreatedAtUtc,
+                trip.OriginCitySnapshot,
+                trip.DestinationCitySnapshot,
+                trip.DepartureAtUtc,
+                whatsappCandidates));
+
             await sales.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             await reservations.Database.UseTransactionAsync(null, cancellationToken);
