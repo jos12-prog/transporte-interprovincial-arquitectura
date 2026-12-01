@@ -11,7 +11,7 @@ namespace TransportPlatform.Modules.CompaniesAgencies.Presentation.Controllers;
 [ApiController]
 [Route("api/v1/admin")]
 [Authorize(Policy = "SuperAdmin")]
-public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi companies) : ControllerBase
+public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi companies, IStaffAccountsCoordinator staffAccounts) : ControllerBase
 {
     [HttpGet("companies")]
     [ProducesResponseType(typeof(IReadOnlyList<CompanyAdminDto>), StatusCodes.Status200OK)]
@@ -35,11 +35,18 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
     {
         try
         {
+            if (request.InitialAdministrator is not null)
+            {
+                var result = await staffAccounts.CreateCompanyAsync(request, request.InitialAdministrator, cancellationToken);
+                return CreatedAtAction(nameof(GetCompany), new { companyId = result.Company.CompanyId }, result);
+            }
+
             var company = await companies.CreateCompanyAsync(request, cancellationToken);
             return CreatedAtAction(nameof(GetCompany), new { companyId = company.CompanyId }, company);
         }
         catch (CatalogValidationException exception) { return Problem(statusCode: 400, title: "Empresa inválida.", detail: exception.Message); }
         catch (CatalogConflictException exception) { return Problem(statusCode: 409, title: "Conflicto de empresa.", detail: exception.Message); }
+        catch (StaffProvisioningException exception) { return Problem(statusCode: exception.Code == "CONFLICT" ? 409 : 400, title: "Administrador inicial inválido.", detail: exception.Message); }
     }
 
     [HttpPut("companies/{companyId:guid}")]
@@ -85,7 +92,7 @@ public sealed class PlatformCompaniesController(ICompaniesAgenciesAdminApi compa
     {
         try
         {
-            var agency = await companies.CreateAgencyAsync(companyId, request, cancellationToken);
+            var agency = await staffAccounts.CreateAgencyAsync(companyId, request, cancellationToken);
             if (agency is null) return NotFound(Problem(statusCode: 404, title: "Empresa no encontrada."));
             return CreatedAtAction(nameof(GetAgency), new { agencyId = agency.AgencyId }, agency);
         }

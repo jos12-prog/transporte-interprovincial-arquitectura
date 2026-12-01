@@ -25,6 +25,9 @@ public sealed class IdentityAccessDbContext(DbContextOptions<IdentityAccessDbCon
         users.Property(user => user.PhoneNumber).HasColumnName("phone_number").HasMaxLength(32).IsRequired();
         users.Property(user => user.PasswordHash).HasColumnName("password_hash").HasMaxLength(1024).IsRequired();
         users.Property(user => user.Role).HasColumnName("role").HasMaxLength(32).IsRequired();
+        users.Property(user => user.CompanyId).HasColumnName("company_id");
+        users.Property(user => user.IsActive).HasColumnName("is_active").HasDefaultValue(true).IsRequired();
+        users.Property(user => user.MustChangePassword).HasColumnName("must_change_password").HasDefaultValue(false).IsRequired();
         users.HasIndex(user => user.NormalizedDni).IsUnique().HasFilter("normalized_dni IS NOT NULL").HasDatabaseName("UX_users_normalized_dni");
         users.HasIndex(user => user.NormalizedEmail).IsUnique().HasDatabaseName("UX_users_normalized_email");
         users.HasMany(user => user.AgencyAssignments).WithOne().HasForeignKey(assignment => assignment.UserId).OnDelete(DeleteBehavior.Cascade);

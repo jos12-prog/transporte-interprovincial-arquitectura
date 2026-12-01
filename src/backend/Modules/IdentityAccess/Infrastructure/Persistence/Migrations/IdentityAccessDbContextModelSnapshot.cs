@@ -29,6 +29,10 @@ namespace TransportPlatform.Modules.IdentityAccess.Infrastructure.Persistence.Mi
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<string>("DocumentType")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -46,11 +50,23 @@ namespace TransportPlatform.Modules.IdentityAccess.Infrastructure.Persistence.Mi
                         .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
                     b.Property<string>("LastNames")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("last_names");
+
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("must_change_password");
 
                     b.Property<string>("NormalizedDni")
                         .HasMaxLength(32)

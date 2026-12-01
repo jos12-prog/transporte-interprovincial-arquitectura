@@ -23,6 +23,8 @@ public sealed class LoginUseCase(IUserRepository users, IPasswordHasher hasher, 
         }
 
         await attempts.ResetAsync(identifier, cancellationToken);
+        if (!user.IsActive)
+            return IdentityResult<AccessToken>.Failed(IdentityFailure.Forbidden, "La cuenta está desactivada. Contacta con el superadministrador.");
         return IdentityResult<AccessToken>.Success(new AccessToken(tokens.Issue(user, clock.UtcNow), clock.UtcNow.AddMinutes(60), user));
     }
 }

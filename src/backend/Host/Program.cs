@@ -82,6 +82,8 @@ builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.U
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTransactionCoordinator, CounterSaleTransactionCoordinator>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.IOnlinePaymentTransactionCoordinator, OnlinePaymentTransactionCoordinator>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.IOnlinePaymentApprovalCoordinator, OnlinePaymentApprovalCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Shared.Contracts.Administration.IStaffAccountsCoordinator, StaffAccountsCoordinator>();
+builder.Services.AddScoped<TransportPlatform.Modules.IdentityAccess.Application.Contracts.IStaffAccountAgencyDirectory, StaffAgencyDirectory>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSaleTripReader, EfCounterSaleTripReader>();
 builder.Services.AddScoped<TransportPlatform.Modules.SalesPayments.Application.Contracts.ICounterSalesReadRepository, EfCounterSalesReadRepository>();
 builder.Services.AddQueriesReportsInfrastructure(builder.Configuration);
@@ -157,6 +159,7 @@ app.UseStatusCodePages(async statusCodeContext =>
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<PersistedAccountAccessMiddleware>();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {

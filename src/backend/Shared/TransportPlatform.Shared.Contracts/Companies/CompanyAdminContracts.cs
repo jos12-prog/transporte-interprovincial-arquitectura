@@ -1,5 +1,7 @@
 namespace TransportPlatform.Shared.Contracts.Companies;
 
+using TransportPlatform.Shared.Contracts.Administration;
+
 public sealed record CompanyAdminDto(
     Guid CompanyId,
     string Name,
@@ -12,7 +14,8 @@ public sealed record SaveCompanyRequest(
     string Name,
     string? TaxId,
     string? ContactName,
-    string? ContactPhone);
+    string? ContactPhone,
+    InitialAgencyAdministratorRequest? InitialAdministrator = null);
 
 public sealed record AgencyAdminDto(
     Guid AgencyId,

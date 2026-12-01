@@ -15,6 +15,9 @@ import { PassengerDetailsPage, PassengerPurchaseCompletePage, PaymentPage } from
 import { PassengerTripsPage } from '@/pages/PassengerTripsPage';
 import { PassengerHelpPage } from '@/pages/PassengerHelpPage';
 import { SessionExpiryBoundary } from '@/auth/SessionExpiryBoundary';
+import { StaffAccountsPage } from '@/pages/admin/StaffAccountsPage';
+import { AgencyAgentsPage } from '@/pages/admin/AgencyAgentsPage';
+import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage';
 
 export function AppRoutes() {
   return (
@@ -25,6 +28,8 @@ export function AppRoutes() {
       <Route path="/pasajero/login" element={<LoginPage />} />
       <Route path="/pasajero/registro" element={<RegisterPage />} />
       <Route path="/personal/login" element={<LoginPage staff />} />
+      <Route element={<RequireRole allowed={['agent', 'agency_admin', 'super_admin']} />}><Route path="/personal/cambiar-contrasena" element={<ChangePasswordPage />} /></Route>
+      <Route element={<RequireRole allowed={['passenger']} />}><Route path="/pasajero/cambiar-contrasena" element={<ChangePasswordPage />} /></Route>
       <Route path="/ayuda" element={<PassengerLayout />}><Route index element={<PassengerHelpPage />} /></Route>
       <Route path="/pasajero" element={<PassengerLayout />}>
         <Route index element={<TripSearchPage />} />
@@ -54,12 +59,14 @@ export function AppRoutes() {
           <Route path="vehiculos" element={<AgencyCatalogPage section="vehicles" />} />
           <Route path="viajes" element={<AgencyCatalogPage section="trips" />} />
           <Route path="tarifas" element={<AgencyCatalogPage section="fares" />} />
+          <Route path="agentes" element={<AgencyAgentsPage />} />
           <Route path="*" element={<RoleLanding title="Administrador de Agencia" />} />
         </Route>
       </Route>
       <Route element={<RequireRole allowed={['super_admin']} />}>
         <Route path="/superadmin" element={<StaffShell role="Superadministrador" />}>
           <Route index element={<PlatformAdminPage />} />
+          <Route path="usuarios" element={<StaffAccountsPage />} />
           <Route path="*" element={<PlatformAdminPage />} />
         </Route>
       </Route>

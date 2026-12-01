@@ -128,6 +128,7 @@ jobs:
             echo "IDENTITY_SEED_SUPER_ADMIN_PASSWORD=$(openssl rand -hex 20)"
             echo "IDENTITY_SEED_AGENCY_ADMIN_PASSWORD=$(openssl rand -hex 20)"
             echo "IDENTITY_SEED_AGENT_PASSWORD=CI-agent-password-2026"
+            echo "STAFF_REPLACEMENT_PASSWORD=$(openssl rand -hex 16)"
             echo "POSTMAN_PASSENGER_PASSWORD=$(openssl rand -hex 16)"
           } >> "$GITHUB_ENV"
 
@@ -151,7 +152,28 @@ jobs:
         working-directory: tests/api
         env:
           API_BASE_URL: http://localhost:8080
-        run: npm run test -- --coverage --coverageDirectory=coverage/platform --runInBand --testPathIgnorePatterns=identity-access.test.ts
+        run: npm run test -- --coverage --coverageDirectory=coverage/platform --runInBand --testPathIgnorePatterns="identity-access.test.ts|staff-accounts.test.ts"
+
+      - name: Restart API before staff account contract
+        run: docker compose restart api
+
+      - name: Wait for API before staff account contract
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://localhost:8080/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1
+
+      - name: Test staff account contracts
+        working-directory: tests/api
+        env:
+          API_BASE_URL: http://localhost:8080
+        run: npm run test -- --coverage --coverageDirectory=coverage/staff-accounts --runInBand src/staff-accounts.test.ts
 
       - name: Restart API before login rate-limit suite
         run: docker compose restart api
@@ -192,7 +214,7 @@ jobs:
       - name: Run Sprint 2 Postman collection with Newman
         env:
           IDENTITY_SEED_AGENT_PASSWORD: CI-agent-password-2026
-        run: npx --yes newman run tests/postman/RutaAndina-Sprint2.postman_collection.json --env-var "passengerPassword=$POSTMAN_PASSENGER_PASSWORD" --env-var "agentPassword=$IDENTITY_SEED_AGENT_PASSWORD" --env-var "agencyAdminPassword=$IDENTITY_SEED_AGENCY_ADMIN_PASSWORD" --env-var "superAdminPassword=$IDENTITY_SEED_SUPER_ADMIN_PASSWORD" --env-var "mercadoPagoWebhookSecret=$MERCADOPAGO_WEBHOOK_SECRET" --reporters cli,json --reporter-json-export docs/evidencias/postman-sprint2.json
+        run: npx --yes newman run tests/postman/RutaAndina-Sprint2.postman_collection.json --env-var "passengerPassword=$POSTMAN_PASSENGER_PASSWORD" --env-var "agentPassword=$IDENTITY_SEED_AGENT_PASSWORD" --env-var "agencyAdminPassword=$IDENTITY_SEED_AGENCY_ADMIN_PASSWORD" --env-var "superAdminPassword=$IDENTITY_SEED_SUPER_ADMIN_PASSWORD" --env-var "staffReplacementPassword=$STAFF_REPLACEMENT_PASSWORD" --env-var "mercadoPagoWebhookSecret=$MERCADOPAGO_WEBHOOK_SECRET" --reporters cli,json --reporter-json-export docs/evidencias/postman-sprint2.json
 
       - name: Upload Postman report
         if: always()

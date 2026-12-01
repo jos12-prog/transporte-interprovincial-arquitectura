@@ -66,7 +66,7 @@ public sealed class IdentityAccessApplicationTests
     public void AgencyScopeAllowsOnlyTheAssignedCompanyAndAgencyPair()
     {
         var user = CreateUser(IdentityRoles.AgencyAdmin);
-        var company = Guid.NewGuid();
+        var company = user.CompanyId!.Value;
         var agency = Guid.NewGuid();
         user.AssignAgency(company, agency);
         var scope = new AgencyScope();
@@ -111,7 +111,7 @@ public sealed class IdentityAccessApplicationTests
         using var key = RSA.Create(2048);
         using var tokens = new JwtAccessTokenService("transport-platform", key.ExportRSAPrivateKeyPem(), key.ExportRSAPublicKeyPem());
         var user = CreateUser(IdentityRoles.Agent);
-        var companyId = Guid.NewGuid();
+        var companyId = user.CompanyId!.Value;
         var agencyId = Guid.NewGuid();
         user.AssignAgency(companyId, agencyId);
         var issuedAt = DateTimeOffset.UtcNow;
@@ -124,8 +124,28 @@ public sealed class IdentityAccessApplicationTests
         Assert.Equal(user.NormalizedEmail.ToLowerInvariant(), payload.GetProperty("email").GetString());
         Assert.Equal(companyId.ToString(), payload.GetProperty("company_id").GetString());
         Assert.Equal(agencyId.ToString(), payload.GetProperty("agency_ids")[0].GetString());
+        Assert.False(payload.TryGetProperty("pwd_change", out _));
         Assert.Equal(issuedAt.AddMinutes(60).ToUnixTimeSeconds(), payload.GetProperty("exp").GetInt64());
         Assert.NotNull(tokens.Validate(token));
+    }
+
+    [Fact]
+    public void JwtUsesPersistedCompanyAndIncludesEmptyAgencyListAndPasswordChangeClaim()
+    {
+        using var key = RSA.Create(2048);
+        using var tokens = new JwtAccessTokenService("transport-platform", key.ExportRSAPrivateKeyPem(), key.ExportRSAPublicKeyPem());
+        var user = CreateUser(IdentityRoles.AgencyAdmin);
+        user.SetTemporaryPasswordHash("hashed:temporary");
+
+        var token = tokens.Issue(user, DateTimeOffset.UtcNow);
+        using var payloadDocument = JsonDocument.Parse(FromBase64Url(token.Split('.')[1]));
+        var payload = payloadDocument.RootElement;
+
+        Assert.Equal(user.CompanyId!.Value.ToString(), payload.GetProperty("company_id").GetString());
+        Assert.Empty(payload.GetProperty("agency_ids").EnumerateArray());
+        Assert.Equal(1, payload.GetProperty("pwd_change").GetInt32());
+        var principal = tokens.Validate(token)!;
+        Assert.Contains(principal.Claims, claim => claim.Type == "pwd_change" && claim.Value == "1");
     }
 
     [Fact]
@@ -152,7 +172,8 @@ public sealed class IdentityAccessApplicationTests
     }
 
     private static User CreateUser(string role) => new(Guid.NewGuid(), "User Example", "12345678",
-        "USER@EXAMPLE.TEST", "900000000", "hashed:secret123", role);
+        "USER@EXAMPLE.TEST", "900000000", "hashed:secret123", role,
+        companyId: role is IdentityRoles.Agent or IdentityRoles.AgencyAdmin ? Guid.NewGuid() : null);
 
     private sealed class FakeUsers : IUserRepository
     {
@@ -170,7 +191,11 @@ public sealed class IdentityAccessApplicationTests
         }
 
         public Task<bool> ExistsByEmailOrDniAsync(string normalizedEmail, string normalizedDni, CancellationToken cancellationToken) => Task.FromResult(Exists);
+        public Task<bool> ExistsByEmailOrDniAsync(string normalizedEmail, string? normalizedDni, Guid? exceptUserId, CancellationToken cancellationToken) => Task.FromResult(Exists);
+        public Task<IReadOnlyList<User>> ListStaffAsync(string? role, Guid? companyId, Guid? agencyId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<User>>(Found is null ? [] : [Found]);
         public Task AddAsync(User user, CancellationToken cancellationToken) { Added.Add(user); return Task.CompletedTask; }
+        public Task SaveAsync(User user, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class FakeHasher : IPasswordHasher

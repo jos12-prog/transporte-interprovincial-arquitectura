@@ -12,6 +12,7 @@ export interface AuthUser {
   documentType?: 'Dni' | 'Ce' | 'Passport' | null;
   documentNumber?: string | null;
   phoneNumber?: string;
+  mustChangePassword?: boolean;
 }
 
 export interface AuthSession {
@@ -35,6 +36,22 @@ async function request<T>(path: string, body: unknown): Promise<T> {
 
 export function login(identifier: string, password: string): Promise<AuthSession> {
   return request('/auth/login', { identifier, password });
+}
+
+export function sessionNeedsPasswordChange(session: AuthSession): boolean {
+  if (session.user.mustChangePassword !== undefined) return session.user.mustChangePassword;
+  try {
+    const payload = session.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))) as Record<string, unknown>;
+    return claims.pwd_change === 1 || claims.pwd_change === '1' || claims.pwd_change === true;
+  } catch { return false; }
+}
+
+export async function changePassword(accessToken: string, currentPassword: string, newPassword: string): Promise<AuthSession> {
+  const response = await fetch(`${baseUrl}/api/v1/auth/change-password`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword, newPassword }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? payload.title ?? 'No se pudo cambiar la contraseña.');
+  return payload as AuthSession;
 }
 
 export function registerPassenger(input: {

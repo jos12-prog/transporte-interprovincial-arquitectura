@@ -14,6 +14,8 @@ public static class PlatformAuthorizationRegistration
             options.AddPolicy("StaffAgencies", policy => policy.RequireAuthenticatedUser().RequireRole("agent", "agency_admin"));
             options.AddPolicy("AgencyScope", policy => policy.RequireAuthenticatedUser().AddRequirements(new AgencyScopeRequirement()));
             options.AddPolicy("AgencyCatalogAdmin", policy => policy.RequireAuthenticatedUser().RequireRole("agency_admin"));
+            options.AddPolicy("AgencyCatalogAdminScope", policy => policy.RequireAuthenticatedUser()
+                .RequireRole("agency_admin").AddRequirements(new AgencyScopeRequirement()));
         });
         return services;
     }

@@ -43,10 +43,10 @@ internal static class DevelopmentIdentitySeeder
         if (string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException($"Development identity password configuration '{passwordKey}' is required.");
         var user = new User(StableId($"identity:{email}"), fullName, null, email.ToUpperInvariant(),
-            "000000000", "seed-pending", role);
+            "000000000", "seed-pending", role, companyId: companyId);
         var passwordHash = hasher.Hash(user, password);
         user = new User(user.Id, user.FullName, user.NormalizedDni, user.NormalizedEmail,
-            user.PhoneNumber, passwordHash, user.Role);
+            user.PhoneNumber, passwordHash, user.Role, companyId: companyId);
         if (companyId is { } assignmentCompany)
             foreach (var agencyId in agencyIds)
                 user.AssignAgency(assignmentCompany, agencyId);
