@@ -30,20 +30,34 @@ public sealed class ClaudeTravelAssistantGateway(HttpClient httpClient, IConfigu
                 Timeout = TimeSpan.FromSeconds(15),
                 MaxRetries = 1
             };
-            var response = await client.Beta.Messages.Create(new MessageCreateParams
+            var model = configuration["ASSISTANT_MODEL"] ?? "claude-opus-5-5";
+            var userContent = $"Fecha de hoy en Lima: {todayLima:yyyy-MM-dd}. Ciudades permitidas: {string.Join(", ", knownCities)}. Consulta: {message}";
+            var outputConfig = new BetaOutputConfig
             {
-                Model = configuration["ASSISTANT_MODEL"] ?? "claude-opus-5-5",
-                MaxTokens = 1024,
-                System = SystemPrompt,
-                Messages = [new BetaUserMessageParam { Content = $"Fecha de hoy en Lima: {todayLima:yyyy-MM-dd}. Ciudades permitidas: {string.Join(", ", knownCities)}. Consulta: {message}" }],
-                Betas = ["server-side-fallback-2026-07-01"],
-                Fallbacks = new Default(),
-                OutputConfig = new BetaOutputConfig
+                Effort = Effort.Low,
+                Format = new BetaJsonOutputFormat { Schema = Schema }
+            };
+            // Haiku no admite fallbacks del servidor: enviarlos devolvería 400.
+            var request = model.StartsWith("claude-haiku", StringComparison.Ordinal)
+                ? new MessageCreateParams
                 {
-                    Effort = Effort.Low,
-                    Format = new BetaJsonOutputFormat { Schema = Schema }
+                    Model = model,
+                    MaxTokens = 1024,
+                    System = SystemPrompt,
+                    Messages = [new BetaUserMessageParam { Content = userContent }],
+                    OutputConfig = outputConfig
                 }
-            }, cancellationToken);
+                : new MessageCreateParams
+                {
+                    Model = model,
+                    MaxTokens = 1024,
+                    System = SystemPrompt,
+                    Messages = [new BetaUserMessageParam { Content = userContent }],
+                    Betas = ["server-side-fallback-2026-07-01"],
+                    Fallbacks = new Default(),
+                    OutputConfig = outputConfig
+                };
+            var response = await client.Beta.Messages.Create(request, cancellationToken);
 
             if (response.StopReason is not null && response.StopReason.Value() is BetaStopReason.Refusal or BetaStopReason.MaxTokens) return EmptyClarification();
 
