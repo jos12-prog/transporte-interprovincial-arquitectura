@@ -68,6 +68,27 @@ public sealed class OnlinePaymentWorkflowApiTests
         var rejected = await CreateReadyHoldAsync(client, trip.TripId, availableSeats[1]);
         var errored = await CreateReadyHoldAsync(client, trip.TripId, availableSeats[2]);
 
+        using (var invalidDni = await client.PutAsJsonAsync($"/api/v1/reservations/{errored.ReservationId}/passengers", new
+        {
+            contactPhone = "987654321",
+            contactEmail = "payment-passenger@example.test",
+            whatsappConsent = false,
+            passengers = new[]
+            {
+                new { reservationSeatId = errored.ReservationSeatId, documentType = "Dni", documentNumber = "1234567",
+                    firstNames = "[Prueba] Ana", lastNames = "Pasajera" }
+            }
+        }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, invalidDni.StatusCode);
+            Assert.Equal("application/problem+json", invalidDni.Content.Headers.ContentType?.MediaType);
+            var invalidBody = await invalidDni.Content.ReadAsStringAsync();
+            using var invalidJson = JsonDocument.Parse(invalidBody);
+            Assert.Contains("El DNI debe tener 8 dígitos.", invalidJson.RootElement.GetProperty("detail").GetString());
+            Assert.DoesNotContain("Parameter", invalidBody);
+            Assert.DoesNotContain("must contain", invalidBody);
+        }
+
         await using (var schedulingScope = factory.Services.CreateAsyncScope())
         {
             var scheduling = schedulingScope.ServiceProvider.GetRequiredService<TransportPlatform.Modules.TransportScheduling.Infrastructure.Persistence.TransportSchedulingDbContext>();

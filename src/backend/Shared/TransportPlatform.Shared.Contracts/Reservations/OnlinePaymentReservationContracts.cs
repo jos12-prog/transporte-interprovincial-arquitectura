@@ -45,7 +45,34 @@ public sealed record OnlinePassengerTicketSummary(
     string? DocumentType = null,
     string? DocumentNumber = null,
     string FirstNames = "",
-    string LastNames = "");
+    string LastNames = "",
+    string PassengerKey = "");
+
+/// <summary>Pasaje emitido de una reserva digital propia con los datos necesarios para el PDF agrupado por pasajero.</summary>
+public sealed record OnlineReservationTicket(
+    Guid ReservationSeatId,
+    int SeatNumber,
+    int Floor,
+    string TicketCode,
+    string? DocumentType,
+    string? DocumentNumber,
+    string FirstNames,
+    string LastNames,
+    string PassengerKey);
+
+/// <summary>Reserva digital propia con todos sus pasajes emitidos y los datos del viaje para el PDF.</summary>
+public sealed record OnlineReservationTicketsDetails(
+    Guid ReservationId,
+    Guid TripId,
+    Guid AgencyId,
+    string CompanyName,
+    string Origin,
+    string Destination,
+    DateTimeOffset DepartureAtUtc,
+    string VehicleName,
+    string VehicleModelName,
+    string TerminalName,
+    IReadOnlyList<OnlineReservationTicket> Tickets);
 
 public sealed record OnlinePassengerTicketPdfDetails(
     Guid ReservationId,

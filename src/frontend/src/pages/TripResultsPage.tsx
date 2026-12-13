@@ -1,8 +1,12 @@
-import { ArrowLeft, ArrowRight, BusFront, Clock3, SearchX } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { formatDuration, formatLimaDate, formatLimaTime, formatPrice, searchTrips, TripSearchCriteria, TripSearchResult } from '@/api/trips';
-import { saveTripContext } from '@/lib/tripContextSession';
+import { formatLimaDate, searchTrips, TripSearchCriteria, TripSearchResult } from '@/api/trips';
+import { EmptyState } from '@/components/passenger/EmptyState';
+import { ErrorState } from '@/components/passenger/ErrorState';
+import { addDays, SearchForm, type SearchValues } from '@/components/passenger/SearchForm';
+import { TripCard, TripCardSkeleton } from '@/components/passenger/TripCard';
+import { userFacingMessage } from '@/lib/userFacingError';
 
 function readCriteria(params: URLSearchParams): TripSearchCriteria {
   return {
@@ -16,73 +20,6 @@ function readCriteria(params: URLSearchParams): TripSearchCriteria {
     minPrice: params.get('minPrice') || undefined,
     maxPrice: params.get('maxPrice') || undefined,
   };
-}
-
-function TripCard({ trip, search }: { trip: TripSearchResult; search: string }) {
-  const initials = trip.companyName.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
-
-  return (
-    <article className="grid gap-4 rounded-card border border-neutral-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[180px_1fr_180px] lg:items-center">
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-button bg-primary-700 font-display font-extrabold text-white">{initials}</span>
-        <div className="min-w-0">
-          <h2 className="font-semibold text-neutral-900">{trip.companyName}</h2>
-          <p className="mt-1 text-sm text-neutral-600">{trip.agencyName}</p>
-          <p className="text-xs text-neutral-600">{trip.agencyCity}</p>
-        </div>
-      </div>
-
-      <div>
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-          <div>
-            <p className="font-display text-xl font-bold tabular-nums text-neutral-900">{formatLimaTime(trip.departureAtUtc)}</p>
-            <p className="text-sm text-neutral-600">{trip.origin}</p>
-          </div>
-          <div className="relative border-t border-dashed border-neutral-200 text-center">
-            <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-2 text-xs text-neutral-600">{formatDuration(trip.departureAtUtc, trip.arrivalAtUtc)}</span>
-            <ArrowRight aria-hidden="true" className="absolute -right-1 -top-2.5 bg-white text-primary-600" size={16} />
-          </div>
-          <div className="text-right">
-            <p className="font-display text-xl font-bold tabular-nums text-neutral-900">{formatLimaTime(trip.arrivalAtUtc)}</p>
-            <p className="text-sm text-neutral-600">{trip.destination}</p>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-neutral-50 px-3 py-1.5 text-sm text-neutral-600">
-            <BusFront aria-hidden="true" size={16} className="text-primary-700" /> {trip.vehicleDisplayName && trip.vehicleDisplayName !== trip.vehicleModelName ? `${trip.vehicleDisplayName} · ${trip.vehicleModelName}` : trip.vehicleModelName}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-pill bg-primary-100 px-3 py-1.5 text-sm font-medium text-primary-700">
-            <Clock3 aria-hidden="true" size={15} /> {trip.availableSeats} asientos libres
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between border-t border-dashed border-neutral-200 pt-3 sm:justify-end sm:gap-5 lg:h-full lg:flex-col lg:items-end lg:justify-center lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-        <div className="lg:text-right">
-          <p className="font-display text-2xl font-extrabold tabular-nums text-neutral-900">{formatPrice(trip.price, trip.currency)}</p>
-          <p className="text-xs text-neutral-600">por pasajero</p>
-        </div>
-        <Link to={`/pasajero/viajes/${encodeURIComponent(trip.tripId)}/asientos`} state={{ trip, search }} onClick={() => saveTripContext(trip, search)} className="inline-flex h-10 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">
-          Elegir asientos
-        </Link>
-      </div>
-    </article>
-  );
-}
-
-function TripSkeleton() {
-  return (
-    <div role="status" aria-label="Cargando viajes" className="space-y-4">
-      {[1, 2, 3].map(item => (
-        <div key={item} aria-hidden="true" className="animate-pulse rounded-card border border-neutral-200 bg-white p-5">
-          <div className="flex gap-4"><span className="h-11 w-11 rounded-button bg-neutral-200" /><span className="h-4 w-36 rounded bg-neutral-200" /></div>
-          <div className="mt-6 h-5 w-3/4 rounded bg-neutral-200" />
-          <div className="mt-4 h-4 w-1/2 rounded bg-neutral-100" />
-        </div>
-      ))}
-      <span className="sr-only">Cargando resultados de viajes</span>
-    </div>
-  );
 }
 
 export function TripResultsPage() {
@@ -100,6 +37,8 @@ export function TripResultsPage() {
   const [departureTo, setDepartureTo] = useState(criteria.departureTo ?? '');
   const [minPrice, setMinPrice] = useState(criteria.minPrice ?? '');
   const [maxPrice, setMaxPrice] = useState(criteria.maxPrice ?? '');
+  const [editingSearch, setEditingSearch] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     setCompanyId(criteria.companyId ?? '');
@@ -125,7 +64,7 @@ export function TripResultsPage() {
       .then(setTrips)
       .catch(reason => {
         if (!controller.signal.aborted) {
-          setError(reason instanceof Error ? reason.message : 'No pudimos buscar viajes. Inténtalo de nuevo.');
+          setError(userFacingMessage(reason, 'No pudimos buscar viajes. Inténtalo de nuevo.'));
           setTrips([]);
         }
       })
@@ -145,6 +84,15 @@ export function TripResultsPage() {
     setSearchParams(next);
   }
 
+  function changeSearch({ origin, destination, date }: SearchValues) {
+    setSearchParams(new URLSearchParams({ origin, destination, date }));
+    setEditingSearch(false);
+  }
+
+  function searchNextDay() {
+    setSearchParams(new URLSearchParams({ origin: criteria.origin, destination: criteria.destination, date: addDays(criteria.date, 1) }));
+  }
+
   const sortedTrips = [...trips].sort((left, right) => sortBy === 'price'
     ? left.price - right.price
     : new Date(left.departureAtUtc).getTime() - new Date(right.departureAtUtc).getTime());
@@ -153,97 +101,107 @@ export function TripResultsPage() {
 
   if (!criteria.origin || !criteria.destination || !criteria.date) {
     return (
-      <section className="mx-auto max-w-container rounded-card border border-neutral-200 bg-white p-8 text-center shadow-sm">
-        <SearchX aria-hidden="true" className="mx-auto text-primary-600" size={36} />
-        <h1 className="mt-3 font-display text-2xl font-bold text-neutral-900">Prepara tu búsqueda</h1>
-        <p className="mt-2 text-neutral-600">Elige origen, destino y fecha para ver viajes disponibles.</p>
-        <Link to="/pasajero" className="mt-5 inline-flex h-12 items-center gap-2 rounded-button bg-primary-600 px-5 font-semibold text-white hover:bg-primary-700">
-          <ArrowLeft aria-hidden="true" size={18} /> Buscar viajes
-        </Link>
+      <section className="mx-auto max-w-container px-page-gutter py-10">
+        <EmptyState
+          title="Prepara tu búsqueda"
+          description="Elige origen, destino y fecha para ver los viajes disponibles."
+          action={<Link to="/pasajero" className="inline-flex h-12 items-center gap-2 rounded-button bg-accent-500 px-5 font-bold text-neutral-900 transition-[transform,background-color] duration-press ease-brand-out hover-fine:bg-accent-600 active:scale-[.97]"><ArrowLeft aria-hidden="true" size={18} /> Buscar viajes</Link>}
+        />
       </section>
     );
   }
 
+  const fieldClass = 'mt-1.5 h-11 w-full rounded-button border border-neutral-200 bg-white px-3 text-base font-normal text-neutral-900 outline-none transition-[border-color,box-shadow] duration-fast focus:border-primary-600 focus:ring-4 focus:ring-primary-100';
+  const smallFieldClass = 'mt-1 h-11 w-full rounded-button border border-neutral-200 bg-white px-2 text-base text-neutral-900 outline-none transition-[border-color,box-shadow] duration-fast focus:border-primary-600 focus:ring-4 focus:ring-primary-100';
+  const toggleClass = 'inline-flex h-11 items-center gap-2 rounded-button border border-neutral-200 bg-white px-4 text-sm font-semibold text-neutral-900 transition-transform duration-press ease-brand-out active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 lg:hidden';
+
   return (
-    <div className="mx-auto max-w-container px-page-gutter pb-12 pt-8">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm text-neutral-600">Buscar viajes <span aria-hidden="true">/</span> Resultados</p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-neutral-900">{criteria.origin} <span aria-hidden="true">→</span> {criteria.destination}</h1>
-          <p className="mt-1 text-sm text-neutral-600">{formatLimaDate(criteria.date)} · {trips.length} {trips.length === 1 ? 'salida disponible' : 'salidas disponibles'}</p>
+    <div className="mx-auto max-w-container px-page-gutter pb-16 pt-6 sm:pt-8">
+      <header>
+        <h1 className="font-display text-[clamp(1.6rem,4.5vw,2.25rem)] font-extrabold leading-tight tracking-tight text-neutral-900">{criteria.origin} <span aria-hidden="true">→</span><span className="sr-only"> a </span> {criteria.destination}</h1>
+        <p className="mt-1 text-neutral-600">
+          {formatLimaDate(criteria.date)}{error ? '' : ` · ${loading ? 'Buscando salidas' : `${trips.length} ${trips.length === 1 ? 'salida disponible' : 'salidas disponibles'}`}`}
+        </p>
+      </header>
+
+      <section aria-label="Resumen de tu búsqueda" className="mt-5">
+        <button type="button" aria-expanded={editingSearch} aria-controls="results-search" onClick={() => setEditingSearch(open => !open)} className={`${toggleClass} w-full justify-between`}>
+          <span className="inline-flex items-center gap-2"><CalendarDays aria-hidden="true" size={18} className="text-primary-600" />{editingSearch ? 'Ocultar búsqueda' : 'Cambiar ruta o fecha'}</span>
+          <ChevronDown aria-hidden="true" size={18} className={`transition-transform duration-base ease-brand-out ${editingSearch ? 'rotate-180' : ''}`} />
+        </button>
+        <div id="results-search" className={`${editingSearch ? 'mt-3 block' : 'hidden'} lg:mt-0 lg:block`}>
+          <SearchForm key={`${criteria.origin}|${criteria.destination}|${criteria.date}`} variant="compact" initialOrigin={criteria.origin} initialDestination={criteria.destination} initialDate={criteria.date} submitLabel="Actualizar búsqueda" onSubmit={changeSearch} />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/pasajero" className="inline-flex h-10 items-center gap-2 rounded-button px-3 text-sm font-semibold text-primary-700 hover:bg-primary-100">
-            <ArrowLeft aria-hidden="true" size={16} /> Modificar búsqueda
-          </Link>
-          <label className="flex items-center gap-2 text-sm text-neutral-600">
-            Ordenar
-            <select aria-label="Ordenar viajes" value={sortBy} onChange={event => setSortBy(event.target.value as 'departure' | 'price')} className="h-10 rounded-button border border-neutral-200 bg-white px-3 text-neutral-900">
+      </section>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
+        <div>
+          <button type="button" aria-expanded={filtersOpen} aria-controls="results-filters" onClick={() => setFiltersOpen(open => !open)} className={`${toggleClass} w-full justify-between`}>
+            <span className="inline-flex items-center gap-2"><SlidersHorizontal aria-hidden="true" size={18} className="text-primary-600" />Filtros</span>
+            <ChevronDown aria-hidden="true" size={18} className={`transition-transform duration-base ease-brand-out ${filtersOpen ? 'rotate-180' : ''}`} />
+          </button>
+          <aside id="results-filters" aria-label="Filtros" className={`${filtersOpen ? 'mt-3 block' : 'hidden'} h-fit rounded-card border border-neutral-200 bg-white shadow-sm lg:mt-0 lg:block`}>
+            <form onSubmit={applyFilters}>
+              <div className="border-b border-neutral-200 p-5">
+                <h2 className="font-display text-base font-bold text-neutral-900">Filtros</h2>
+                <label htmlFor="filter-company" className="mt-4 block text-sm font-semibold text-neutral-600">Empresa</label>
+                <select id="filter-company" value={companyId} onChange={event => setCompanyId(event.target.value)} className={fieldClass}>
+                    <option value="">Todas las empresas</option>
+                    {companies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+                <label htmlFor="filter-agency" className="mt-4 block text-sm font-semibold text-neutral-600">Agencia</label>
+                <select id="filter-agency" value={agencyId} onChange={event => setAgencyId(event.target.value)} className={fieldClass}>
+                    <option value="">Todas las agencias</option>
+                    {agencies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </div>
+              <div className="border-b border-neutral-200 p-5">
+                <h3 className="text-sm font-semibold text-neutral-900">Horario de salida</h3>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div><label htmlFor="filter-from" className="text-xs text-neutral-600">Salida desde</label><input id="filter-from" type="time" value={departureFrom} onChange={event => setDepartureFrom(event.target.value)} className={`${smallFieldClass} tabular-nums`} /></div>
+                  <div><label htmlFor="filter-to" className="text-xs text-neutral-600">Salida hasta</label><input id="filter-to" type="time" value={departureTo} onChange={event => setDepartureTo(event.target.value)} className={`${smallFieldClass} tabular-nums`} /></div>
+                </div>
+              </div>
+              <div className="p-5">
+                <h3 className="text-sm font-semibold text-neutral-900">Precio por pasajero</h3>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div><label htmlFor="filter-min" className="text-xs text-neutral-600">Precio mínimo</label><input id="filter-min" type="number" inputMode="decimal" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="S/ mínimo" className={`${smallFieldClass} tabular-nums`} /></div>
+                  <div><label htmlFor="filter-max" className="text-xs text-neutral-600">Precio máximo</label><input id="filter-max" type="number" inputMode="decimal" min="0" step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="S/ máximo" className={`${smallFieldClass} tabular-nums`} /></div>
+                </div>
+              </div>
+              <div className="px-5 pb-5">
+                <button type="submit" className="h-11 w-full rounded-button border-2 border-primary-600 px-4 font-semibold text-primary-700 transition-[transform,background-color] duration-press ease-brand-out hover-fine:bg-primary-50 active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">Aplicar filtros</button>
+              </div>
+            </form>
+          </aside>
+        </div>
+
+        <section aria-label="Resultados de viajes" aria-live="polite" className="min-w-0 space-y-4">
+          <div className="flex items-center justify-end gap-2">
+            <label htmlFor="results-sort" className="text-sm text-neutral-600">Ordenar por</label>
+            <select id="results-sort" value={sortBy} onChange={event => setSortBy(event.target.value as 'departure' | 'price')} className="h-11 rounded-button border border-neutral-200 bg-white px-3 text-base text-neutral-900 outline-none focus:border-primary-600 focus:ring-4 focus:ring-primary-100">
               <option value="departure">Más temprano</option>
               <option value="price">Menor precio</option>
             </select>
-          </label>
-        </div>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[260px_1fr] lg:items-start">
-        <aside aria-label="Filtros" className="h-fit rounded-card border border-neutral-200 bg-white shadow-sm">
-          <form onSubmit={applyFilters}>
-            <div className="border-b border-neutral-200 p-5">
-              <h2 className="font-display text-base font-bold text-neutral-900">Filtros</h2>
-              <label className="mt-4 block text-sm font-semibold text-neutral-600">
-                Empresa
-                <select aria-label="Empresa" value={companyId} onChange={event => setCompanyId(event.target.value)} className="mt-2 h-11 w-full rounded-button border border-neutral-200 bg-white px-3 font-normal text-neutral-900">
-                  <option value="">Todas las empresas</option>
-                  {companies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
-              <label className="mt-4 block text-sm font-semibold text-neutral-600">
-                Agencia
-                <select aria-label="Agencia" value={agencyId} onChange={event => setAgencyId(event.target.value)} className="mt-2 h-11 w-full rounded-button border border-neutral-200 bg-white px-3 font-normal text-neutral-900">
-                  <option value="">Todas las agencias</option>
-                  {agencies.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="border-b border-neutral-200 p-5">
-              <h3 className="text-sm font-semibold text-neutral-900">Horario de salida</h3>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-xs text-neutral-600">Desde<input aria-label="Salida desde" type="time" value={departureFrom} onChange={event => setDepartureFrom(event.target.value)} className="mt-1 h-10 w-full rounded-button border border-neutral-200 px-2 text-sm text-neutral-900" /></label>
-                <label className="text-xs text-neutral-600">Hasta<input aria-label="Salida hasta" type="time" value={departureTo} onChange={event => setDepartureTo(event.target.value)} className="mt-1 h-10 w-full rounded-button border border-neutral-200 px-2 text-sm text-neutral-900" /></label>
-              </div>
-            </div>
-            <div className="p-5">
-              <h3 className="text-sm font-semibold text-neutral-900">Precio por pasajero</h3>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="text-xs text-neutral-600">Mínimo<input aria-label="Precio mínimo" type="number" min="0" step="0.01" value={minPrice} onChange={event => setMinPrice(event.target.value)} placeholder="S/ min" className="mt-1 h-10 w-full rounded-button border border-neutral-200 px-2 text-sm text-neutral-900" /></label>
-                <label className="text-xs text-neutral-600">Máximo<input aria-label="Precio máximo" type="number" min="0" step="0.01" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="S/ max" className="mt-1 h-10 w-full rounded-button border border-neutral-200 px-2 text-sm text-neutral-900" /></label>
-              </div>
-            </div>
-            <div className="px-5 pb-5">
-              <button type="submit" className="h-11 w-full rounded-button bg-primary-600 px-4 font-semibold text-white hover:bg-primary-700">Aplicar filtros</button>
-            </div>
-          </form>
-        </aside>
-
-        <section aria-label="Resultados de viajes" aria-live="polite" className="space-y-4">
-          {loading && <TripSkeleton />}
-          {!loading && error && (
-            <div role="alert" className="rounded-card border border-red-200 bg-red-50 p-5 text-danger-600">
-              <p className="font-semibold">No pudimos completar la búsqueda</p>
-              <p className="mt-1 text-sm">{error}</p>
-              <button type="button" onClick={() => setRetry(value => value + 1)} className="mt-4 h-10 rounded-button bg-white px-4 text-sm font-semibold text-danger-600 ring-1 ring-red-200">Intentar de nuevo</button>
+          </div>
+          {loading && (
+            <div role="status" aria-label="Cargando viajes" className="space-y-4">
+              {[1, 2, 3].map(item => <TripCardSkeleton key={item} />)}
+              <span className="sr-only">Cargando resultados de viajes</span>
             </div>
           )}
+          {!loading && error && <ErrorState title="No pudimos completar la búsqueda" message={error} onRetry={() => setRetry(value => value + 1)} />}
           {!loading && !error && sortedTrips.length === 0 && (
-            <div className="rounded-card border border-neutral-200 bg-white px-6 py-12 text-center shadow-sm">
-              <SearchX aria-hidden="true" className="mx-auto text-primary-600" size={42} />
-              <h2 className="mt-4 font-display text-xl font-bold text-neutral-900">No encontramos salidas para esta ruta</h2>
-              <p className="mx-auto mt-2 max-w-md text-sm text-neutral-600">Prueba con otra fecha o modifica el origen y el destino para consultar más viajes.</p>
-              <Link to="/pasajero" className="mt-5 inline-flex h-11 items-center gap-2 rounded-button bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">Nueva búsqueda</Link>
-            </div>
+            <EmptyState
+              title="No encontramos salidas para esta ruta"
+              description="No hay viajes con estos datos. Prueba con el día siguiente, quita algún filtro o cambia el origen y el destino."
+              action={<>
+                <button type="button" onClick={searchNextDay} className="h-12 rounded-button bg-accent-500 px-5 font-bold text-neutral-900 transition-[transform,background-color] duration-press ease-brand-out hover-fine:bg-accent-600 active:scale-[.97]">Ver el día siguiente</button>
+                <Link to="/pasajero" className="inline-flex h-12 items-center rounded-button border-2 border-primary-600 px-5 font-semibold text-primary-700 transition-transform duration-press ease-brand-out active:scale-[.97]">Nueva búsqueda</Link>
+              </>}
+            />
           )}
-          {!loading && !error && sortedTrips.map(trip => <TripCard key={trip.tripId} trip={trip} search={`?${searchParams.toString()}`} />)}
+          {!loading && !error && sortedTrips.map((trip, index) => <TripCard key={trip.tripId} trip={trip} index={index} search={`?${searchParams.toString()}`} />)}
           {!loading && !error && trips.length > 0 && <p className="px-1 text-xs text-neutral-600">La cantidad de asientos libres es informativa y puede cambiar.</p>}
         </section>
       </div>

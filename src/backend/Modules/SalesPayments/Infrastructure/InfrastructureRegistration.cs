@@ -36,6 +36,7 @@ public static class InfrastructureRegistration
         services.AddScoped<RefundLateOnlinePaymentUseCase>();
         services.AddScoped<GetPassengerReservationsUseCase>();
         services.AddScoped<GetDigitalTicketPdfUseCase>();
+        services.AddScoped<GetReservationTicketsPdfUseCase>();
         return services;
     }
 }

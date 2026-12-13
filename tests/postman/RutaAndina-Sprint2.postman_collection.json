@@ -1184,6 +1184,36 @@
           ]
         },
         {
+          "name": "P10b — PDF de pasajes por reserva (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/pdf"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me/reservations/{{digitalReservationId}}/tickets.pdf"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PDF de pasajes por reserva responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type incluye application/pdf', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test('El cuerpo empieza con %PDF', () => pm.expect(pm.response.text().startsWith('%PDF')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "P11 — Mapa anónimo (401 ProblemDetails)",
           "request": {
             "method": "GET",

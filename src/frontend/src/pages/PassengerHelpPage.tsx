@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const helpItems = [
@@ -7,14 +8,20 @@ const helpItems = [
   ['¿Dónde descargo mi pasaje?', 'Cuando la compra se confirme, podrás descargar el PDF desde la pantalla de compra completa o desde Mis viajes.'],
 ];
 
+const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600';
+
 export function PassengerHelpPage() {
-  return <section className="mx-auto max-w-3xl px-page-gutter py-10 sm:py-14">
-    <p className="text-sm font-semibold text-primary-700">Ayuda RutaAndina</p>
-    <h1 className="mt-2 font-display text-3xl font-extrabold text-neutral-900">¿En qué podemos ayudarte?</h1>
-    <p className="mt-2 text-neutral-600">Respuestas rápidas para comprar y consultar tus pasajes.</p>
-    <div className="mt-8 divide-y divide-neutral-200 rounded-card border border-neutral-200 bg-white px-5 shadow-sm">
-      {helpItems.map(([question, answer]) => <article key={question} className="py-5"><h2 className="font-semibold text-neutral-900">{question}</h2><p className="mt-2 text-sm leading-6 text-neutral-600">{answer}</p></article>)}
+  return <section className="mx-auto grid max-w-5xl gap-8 px-page-gutter py-10 sm:py-14 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:gap-14">
+    <div>
+      <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl">¿En qué podemos ayudarte?</h1>
+      <p className="mt-3 text-neutral-600">Respuestas rápidas para comprar y consultar tus pasajes.</p>
+      <Link to="/pasajero" className={`mt-6 inline-flex h-11 items-center rounded-button bg-primary-700 px-5 text-sm font-semibold text-white transition-[transform,background-color] duration-press ease-brand-out hover-fine:bg-primary-800 active:scale-[.97] ${focusRing}`}>Buscar viajes</Link>
     </div>
-    <Link to="/pasajero" className="mt-6 inline-flex rounded-button bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white">Buscar viajes</Link>
+    <div className="divide-y divide-neutral-200 rounded-card border border-neutral-200 bg-white">
+      {helpItems.map(([question, answer], index) => <details key={question} className="group px-5" open={index === 0}>
+        <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-button py-4 font-display text-base font-bold text-neutral-900 [&::-webkit-details-marker]:hidden ${focusRing}`}>{question}<ChevronDown aria-hidden="true" size={18} className="shrink-0 text-neutral-600 transition-transform duration-base ease-brand-out group-open:rotate-180" /></summary>
+        <p className="pb-5 text-sm leading-6 text-neutral-600">{answer}</p>
+      </details>)}
+    </div>
   </section>;
 }

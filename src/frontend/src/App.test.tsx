@@ -10,7 +10,7 @@ jest.mock('@/api/identity', () => ({
 }));
 
 const session = (role: 'passenger' | 'agent' | 'agency_admin' | 'super_admin') => ({
-  accessToken: 'test-token', expiresAtUtc: '2027-11-25T13:00:00Z', user: { id: 'user-1', role },
+  accessToken: 'test-token', expiresAtUtc: new Date(Date.now() + 60 * 60 * 1000).toISOString(), user: { id: 'user-1', role },
 });
 
 function renderRoute(path: string, role?: 'passenger' | 'agent' | 'agency_admin' | 'super_admin') {
@@ -45,7 +45,7 @@ describe('role routes and layouts', () => {
 
   it('redirects a passenger to the permitted passenger area', () => {
     renderRoute('/agente', 'passenger');
-    expect(screen.getByRole('heading', { level: 1, name: '¿A dónde viajamos esta vez?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu pasaje de Huamanga a las provincias' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Navegación del personal' })).not.toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe('role routes and layouts', () => {
 
   it('renders trip search as the public passenger landing screen', () => {
     renderRoute('/pasajero');
-    expect(screen.getByRole('heading', { level: 1, name: '¿A dónde viajamos esta vez?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu pasaje de Huamanga a las provincias' })).toBeInTheDocument();
     expect(screen.getByRole('form', { name: 'Buscar viajes' })).toBeInTheDocument();
   });
 

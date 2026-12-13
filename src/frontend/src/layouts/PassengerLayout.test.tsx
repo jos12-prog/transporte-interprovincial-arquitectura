@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { PassengerLayout } from '@/layouts/PassengerLayout';
@@ -37,5 +37,29 @@ describe('PassengerLayout navigation and account menu', () => {
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
     expect(sessionStorage.getItem('ra.session')).toBeNull();
     expect(localStorage.getItem('ra.session')).toBeNull();
+  });
+
+  it('keeps the fixed header, both navigations and the footer in every passenger screen', () => {
+    renderLayout('/pasajero/pasajes');
+    const top = screen.getByRole('navigation', { name: 'Navegación de pasajero' });
+    const bottom = screen.getByRole('navigation', { name: 'Navegación inferior pasajero' });
+    ['Buscar viajes', 'Mis viajes', 'Ayuda'].forEach(name => {
+      expect(within(top).getByRole('link', { name })).toBeInTheDocument();
+      expect(within(bottom).getByRole('link', { name })).toBeInTheDocument();
+    });
+    expect(within(bottom).getByRole('link', { name: 'Mis viajes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(bottom).getByRole('button', { name: 'Cuenta' })).toBeInTheDocument();
+    expect(screen.getByRole('banner').className).toContain('sticky');
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent('© 2026 RutaAndina · Ayacucho, Perú');
+    ['Términos', 'Privacidad', 'Libro de reclamaciones'].forEach(name => expect(within(footer).getByRole('link', { name })).toBeInTheDocument());
+  });
+
+  it('opens the account menu from the mobile bottom navigation and closes it with Escape', () => {
+    renderLayout();
+    fireEvent.click(screen.getByRole('button', { name: 'Cuenta' }));
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

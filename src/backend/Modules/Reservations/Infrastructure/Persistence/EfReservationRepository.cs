@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -36,12 +36,12 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
                     seat.CompanyId != reservation.CompanyId ||
                     seat.AgencyId != reservation.AgencyId))
             {
-                throw new ReservationNotFoundException("One or more trip seats were not found.");
+                throw new ReservationNotFoundException("Alguno de los asientos ya no existe en este viaje. Vuelve a elegir tus asientos.");
             }
 
             if (lockedSeats.Any(seat => seat.Status != TripSeatStatus.Available))
             {
-                throw new ReservationConflictException("One or more seats are no longer available.");
+                throw new ReservationConflictException("El asiento ya no está disponible. Elige otro.");
             }
 
             foreach (var seat in lockedSeats)
@@ -56,7 +56,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
         catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
             await transaction.RollbackAsync(cancellationToken);
-            throw new ReservationConflictException("One or more seats are already held.");
+            throw new ReservationConflictException("El asiento ya no está disponible. Elige otro.");
         }
         catch
         {
@@ -103,7 +103,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
 
             if (reservation.Status != ReservationStatus.Held || reservation.ExpiresAtUtc <= nowUtc)
             {
-                throw new ReservationConflictException("The hold is no longer active.");
+                throw new ReservationConflictException("La retención ya no está activa. Vuelve a elegir tus asientos.");
             }
 
             var seatIds = reservation.Seats.Select(item => item.TripSeatId).Order().ToArray();
@@ -112,7 +112,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
                 .ToListAsync(cancellationToken);
             if (seats.Count != seatIds.Length || seats.Any(seat => seat.Status != TripSeatStatus.Held))
             {
-                throw new ReservationConflictException("The held seats have inconsistent state.");
+                throw new ReservationConflictException("Los asientos retenidos cambiaron de estado. Vuelve a elegir tus asientos.");
             }
 
             reservation.Cancel();
@@ -162,7 +162,7 @@ internal sealed class EfReservationRepository(ReservationsDbContext dbContext, I
 
                 if (seats.Count != seatIds.Length || seats.Any(seat => seat.Status != TripSeatStatus.Held))
                 {
-                    throw new ReservationConflictException("The held seats have inconsistent state.");
+                    throw new ReservationConflictException("Los asientos retenidos cambiaron de estado. Vuelve a elegir tus asientos.");
                 }
 
                 reservation.Expire(nowUtc);

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { PassengerDetailsPage, PassengerPurchaseCompletePage, PaymentPage } from '@/pages/PassengerCheckoutPages';
 import { saveTripContext } from '@/lib/tripContextSession';
+import { fakeObservers, installFakeIntersectionObserver, uninstallFakeIntersectionObserver } from '@/test/fakeIntersectionObserver';
 
 const checkoutState = {
   hold: { reservationId: 'reservation-1', holdToken: 'opaque-hold-token', expiresAtUtc: '2099-12-01T10:10:00Z', seatNumbers: [3] },
@@ -23,9 +24,11 @@ function renderCheckout() {
   return render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/pasajeros', state: checkoutState }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger', fullName: 'Ana Lucía Quispe Palomino', email: 'ana@example.test' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pasajeros" element={<PassengerDetailsPage />} /><Route path="/pasajero/reservas/:reservationId/pago" element={<h1>Pago seguro</h1>} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Mapa de asientos</h1>} /></Routes></AuthProvider></MemoryRouter>);
 }
 
+const stepHeading = (text: string) => (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === text;
+
 describe('passenger details step', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: jest.fn() }); });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => { jest.restoreAllMocks(); uninstallFakeIntersectionObserver(); });
 
   it('shows per-seat details, hold countdown, and updates the hold before continuing', async () => {
     const fetchMock = global.fetch as jest.Mock;
@@ -33,10 +36,15 @@ describe('passenger details step', () => {
       .mockResolvedValueOnce(apiResponse(null, 204));
     renderCheckout();
 
-    expect(await screen.findByRole('heading', { name: 'Asiento 3 Piso 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Asiento 3' })).toBeInTheDocument();
+    expect(screen.getByText(stepHeading('Paso 2 de 4 · Pasajeros'))).toBeInTheDocument();
+    expect(screen.getByText('Datos de cada viajero')).toBeInTheDocument();
+    expect(screen.getAllByRole('timer')).toHaveLength(1);
+    expect(screen.queryByText(/Piso/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeEnabled());
     expect(screen.getByRole('timer')).toHaveTextContent('Tus asientos están reservados');
-    expect(screen.getByText(/mar 01 dic.*05:00.*Toyota Avanza/)).toBeInTheDocument();
+    expect(screen.getByText('mar 01 dic · 05:00')).toBeInTheDocument();
+    expect(screen.getByText('Toyota Avanza · Avanza')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Ana' } });
     fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Quispe' } });
     fireEvent.change(screen.getByLabelText('Número de documento'), { target: { value: '12345678' } });
@@ -63,13 +71,37 @@ describe('passenger details step', () => {
     };
     (global.fetch as jest.Mock).mockResolvedValueOnce(apiResponse({ provider: 'Fake', publicKey: '', currency: 'PEN', amountUnit: 'decimal' }));
     const paymentView = render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/pago', state: checkoutStateWithPassengers }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pago" element={<PaymentPage />} /></Routes></AuthProvider></MemoryRouter>);
-    expect(await screen.findByText('mar 01 dic · 05:00 → mar 01 dic · 06:00')).toBeInTheDocument();
+    expect(await screen.findByText('mar 01 dic · 05:00')).toBeInTheDocument();
     paymentView.unmount();
 
     const confirmed = { reservationId: 'reservation-1', tripId: 'trip-1', status: 'Confirmed', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: null, departureAtUtc: checkoutState.trip.departureAtUtc, arrivalAtUtc: checkoutState.trip.arrivalAtUtc, origin: 'Ayacucho', destination: 'Huanta', vehicleName: 'Toyota Avanza', vehicleModelName: 'Avanza', price: 10, companyName: 'Andes Express', agencyName: 'Terminal Huamanga', agencyCity: 'Ayacucho', tickets: [{ reservationSeatId: 'reservation-seat-1', seatNumber: 3, floor: 1, ticketCode: 'RA-T000001', status: 'Issued', documentType: 'Dni', documentNumber: '12345678', firstNames: 'Ana', lastNames: 'Quispe' }] };
     (global.fetch as jest.Mock).mockReset().mockResolvedValue(apiResponse([confirmed]));
     render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/emitido', state: checkoutStateWithPassengers }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/emitido" element={<PassengerPurchaseCompletePage />} /></Routes></AuthProvider></MemoryRouter>);
     expect(await screen.findByText('mar 01 dic · 05:00')).toBeInTheDocument();
+  });
+
+  it('muestra la barra compacta con «Paso 2 de 4» solo cuando el stepper sale de vista', async () => {
+    installFakeIntersectionObserver();
+    (global.fetch as jest.Mock).mockResolvedValue(apiResponse([]));
+    renderCheckout();
+    expect(await screen.findByRole('heading', { name: '¿Quiénes viajan?' })).toBeInTheDocument();
+    const bar = screen.getByTestId('checkout-top-bar');
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('link', { name: 'Cambiar asientos' })).toHaveLength(1);
+    act(() => fakeObservers[0].trigger(false, -80));
+    expect(bar).not.toHaveAttribute('aria-hidden');
+    expect(screen.getByText('Paso 2 de 4', { selector: 'p.tabular-nums' })).toBeVisible();
+    expect(screen.getAllByRole('link', { name: 'Cambiar asientos' })).toHaveLength(2);
+    act(() => fakeObservers[0].trigger(true, 10));
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('no muestra la barra compacta sin IntersectionObserver', async () => {
+    uninstallFakeIntersectionObserver();
+    (global.fetch as jest.Mock).mockResolvedValue(apiResponse([]));
+    renderCheckout();
+    expect(await screen.findByRole('heading', { name: '¿Quiénes viajan?' })).toBeInTheDocument();
+    expect(screen.getByTestId('checkout-top-bar')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('releases the hold when the passenger chooses to change seats', async () => {
@@ -125,7 +157,7 @@ describe('passenger details step', () => {
     saveTripContext(checkoutState.trip, checkoutState.search);
     (global.fetch as jest.Mock).mockResolvedValueOnce(apiResponse([{ reservationId: 'reservation-1', tripId: 'trip-1', status: 'Held', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: checkoutState.hold.expiresAtUtc, tickets: [{ reservationSeatId: 'reservation-seat-1', seatNumber: 3, floor: 1, ticketCode: null, status: 'Held' }] }]));
     render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/reservas/reservation-1/pasajeros', state: { hold: checkoutState.hold } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider initialSession={{ accessToken: 'passenger-token', expiresAtUtc: '2099-12-01T00:00:00Z', user: { id: 'passenger-1', role: 'passenger' } }}><Routes><Route path="/pasajero/reservas/:reservationId/pasajeros" element={<PassengerDetailsPage />} /></Routes></AuthProvider></MemoryRouter>);
-    expect(await screen.findByRole('heading', { name: 'Asiento 3 Piso 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Asiento 3' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Tu viaje' })).toBeInTheDocument();
     expect(screen.getByText('Ayacucho → Huanta')).toBeInTheDocument();
     expect(screen.queryByText('No encontramos la retención activa')).not.toBeInTheDocument();
@@ -151,5 +183,22 @@ describe('passenger details step', () => {
     expect(payload.passengers).toHaveLength(2);
     expect(payload.passengers[0]).toMatchObject({ firstNames: 'Ana', lastNames: 'Quispe' });
     expect(payload.passengers[1]).toMatchObject({ reservationSeatId: 'reservation-seat-2', firstNames: 'Ana', lastNames: 'Quispe' });
+  });
+
+  it('reemplaza un error en inglés del servidor al guardar los datos de los pasajeros', async () => {
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockResolvedValueOnce(apiResponse([{ reservationId: 'reservation-1', tripId: 'trip-1', status: 'Held', createdAtUtc: '2026-12-01T10:00:00Z', expiresAtUtc: checkoutState.hold.expiresAtUtc, tickets: [{ reservationSeatId: 'reservation-seat-1', seatNumber: 3, floor: 1, ticketCode: null, status: 'Held' }] }]))
+      .mockResolvedValueOnce(apiResponse({ title: 'Internal Server Error', detail: 'The reservation was not found.' }, 500));
+    renderCheckout();
+    await screen.findByRole('heading', { name: 'Asiento 3' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Quispe' } });
+    fireEvent.change(screen.getByLabelText('Número de documento'), { target: { value: '12345678' } });
+    fireEvent.change(screen.getByLabelText('Celular (+51)'), { target: { value: '999111222' } });
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'ana@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a pagar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos guardar los datos. Inténtalo de nuevo.');
+    expect(screen.queryByText(/was not found/)).not.toBeInTheDocument();
   });
 });

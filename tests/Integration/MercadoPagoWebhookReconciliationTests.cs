@@ -109,6 +109,8 @@ public sealed class MercadoPagoWebhookReconciliationTests
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<OnlinePassengerReservationSummary>>([]);
         public Task<OnlinePassengerTicketPdfDetails?> GetOwnedPassengerTicketPdfDetailsAsync(Guid passengerUserId, string ticketCode,
             CancellationToken cancellationToken = default) => Task.FromResult<OnlinePassengerTicketPdfDetails?>(null);
+        public Task<OnlineReservationTicketsDetails?> GetOwnedReservationTicketsAsync(Guid passengerUserId, Guid reservationId,
+            CancellationToken cancellationToken = default) => Task.FromResult<OnlineReservationTicketsDetails?>(null);
         public Task<ConfirmedOnlineReservation> ConfirmOwnedReservationAsync(ConfirmOnlineReservationRequest request,
             CancellationToken cancellationToken = default) => CannotConfirm
             ? throw new TransportPlatform.Modules.Reservations.Application.Contracts.ReservationConflictException("Reservation seats unavailable.")

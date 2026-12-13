@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
@@ -35,8 +36,8 @@ export default {
         warning: { 500: '#F59E0B' },
       },
       fontFamily: {
-        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['"Plus Jakarta Sans Variable"', 'Inter Variable', 'system-ui', 'sans-serif'],
+        sans: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
       },
       spacing: {
         grid: '8px',
@@ -58,6 +59,13 @@ export default {
         layered: '0 1px 2px rgba(17,27,25,.04), 0 8px 24px -6px rgba(17,27,25,.10)',
         auth: '0 0 0 1px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08), 0 24px 64px -24px rgba(0,0,0,.70)',
       },
+      transitionDuration: {
+        press: '160ms',
+        fast: '150ms',
+        base: '200ms',
+        modal: '250ms',
+        drawer: '420ms',
+      },
       transitionTimingFunction: {
         'brand-out': 'cubic-bezier(.23,1,.32,1)',
         'brand-in-out': 'cubic-bezier(.77,0,.175,1)',
@@ -67,13 +75,29 @@ export default {
         'auth-enter': { from: { opacity: '0', transform: 'translateY(14px) scale(.985)', filter: 'blur(6px)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)', filter: 'blur(0)' } },
         'auth-fade': { from: { opacity: '0' }, to: { opacity: '1' } },
         'menu-in': { from: { opacity: '0', transform: 'scale(.98)' }, to: { opacity: '1', transform: 'scale(1)' } },
+        'fade-up': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        'seat-pop': { '0%': { transform: 'scale(1)' }, '55%': { transform: 'scale(1.08)' }, '100%': { transform: 'scale(1)' } },
+        shimmer: { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(100%)' } },
+        'route-draw': { from: { strokeDashoffset: '1' }, to: { strokeDashoffset: '0' } },
+        'stop-in': { from: { opacity: '0', transform: 'scale(.6)' }, to: { opacity: '1', transform: 'scale(1)' } },
       },
       animation: {
         'auth-enter': 'auth-enter 560ms cubic-bezier(.23,1,.32,1) both',
         'auth-fade': 'auth-fade 320ms ease-out both',
         'menu-in': 'menu-in 150ms cubic-bezier(.23,1,.32,1) both',
+        'fade-up': 'fade-up 320ms cubic-bezier(.23,1,.32,1) backwards',
+        'seat-pop': 'seat-pop 260ms cubic-bezier(.23,1,.32,1)',
+        shimmer: 'shimmer 1.4s linear infinite',
+        'route-draw': 'route-draw 900ms cubic-bezier(.77,0,.175,1) 200ms backwards',
+        'stop-in': 'stop-in 240ms cubic-bezier(.23,1,.32,1) backwards',
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Hover solo con puntero real: en táctil el toque dejaría el hover pegado.
+    plugin(({ addVariant }) => {
+      addVariant('hover-fine', '@media (hover: hover) and (pointer: fine) { &:hover }');
+      addVariant('group-hover-fine', '@media (hover: hover) and (pointer: fine) { :merge(.group):hover & }');
+    }),
+  ],
 } satisfies Config;

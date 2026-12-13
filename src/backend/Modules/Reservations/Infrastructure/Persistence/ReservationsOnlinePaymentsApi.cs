@@ -54,6 +54,10 @@ public sealed class ReservationsOnlinePaymentsApi(
         foreach (var reservation in reservations)
         {
             var trip = await schedulingApi.GetOnlineTripPaymentDetailsAsync(reservation.TripId, cancellationToken);
+            var passengerKeys = PassengerTicketGrouping.KeysBySeat(reservation.Seats.Select(seat => new PassengerGroupingSeat(
+                seat.Id, tripSeats.GetValueOrDefault(seat.TripSeatId)?.SeatNumber ?? 0,
+                tripSeats.GetValueOrDefault(seat.TripSeatId)?.Floor ?? 1, seat.Passenger?.DocumentType?.ToString(),
+                seat.Passenger?.DocumentNumber, seat.Passenger?.FirstNames ?? "", seat.Passenger?.LastNames ?? "")));
             summaries.Add(new OnlinePassengerReservationSummary(reservation.Id, reservation.TripId,
                 reservation.Status.ToString(), reservation.CreatedAtUtc, reservation.ExpiresAtUtc,
                 reservation.Seats.OrderBy(seat => tripSeats.GetValueOrDefault(seat.TripSeatId)?.SeatNumber)
@@ -61,7 +65,8 @@ public sealed class ReservationsOnlinePaymentsApi(
                         tripSeats.GetValueOrDefault(seat.TripSeatId)?.SeatNumber ?? 0,
                         tripSeats.GetValueOrDefault(seat.TripSeatId)?.Floor ?? 1,
                         seat.Ticket?.Code, seat.Status.ToString(), seat.Passenger?.DocumentType?.ToString(),
-                        seat.Passenger?.DocumentNumber, seat.Passenger?.FirstNames ?? "", seat.Passenger?.LastNames ?? "")).ToArray(),
+                        seat.Passenger?.DocumentNumber, seat.Passenger?.FirstNames ?? "", seat.Passenger?.LastNames ?? "",
+                        passengerKeys[seat.Id])).ToArray(),
                 trip?.DepartureAtUtc, trip?.Origin ?? "", trip?.Destination ?? "", trip?.VehicleName ?? "",
                 trip?.VehicleModelName ?? "", trip?.Price ?? 0, trip?.ArrivalAtUtc,
                 agenciesById.GetValueOrDefault(reservation.AgencyId)?.CompanyName ?? "",
@@ -93,6 +98,38 @@ public sealed class ReservationsOnlinePaymentsApi(
             ticket.Reservation.AgencyId, agency.CompanyName, trip.Origin, trip.Destination, trip.DepartureAtUtc,
             trip.VehicleName, trip.VehicleModelName, agency.AgencyName, ticket.Code, ticket.Passenger.FirstNames,
             ticket.Passenger.LastNames, ticket.Passenger.DocumentNumber, tripSeat.SeatNumber, tripSeat.Floor);
+    }
+
+    public async Task<OnlineReservationTicketsDetails?> GetOwnedReservationTicketsAsync(Guid passengerUserId,
+        Guid reservationId, CancellationToken cancellationToken = default)
+    {
+        if (passengerUserId == Guid.Empty || reservationId == Guid.Empty) return null;
+        var reservation = await dbContext.Reservations.AsNoTracking().Include(item => item.Seats).ThenInclude(item => item.Ticket)
+            .SingleOrDefaultAsync(item => item.Id == reservationId && item.PassengerUserId == passengerUserId &&
+                item.Channel == ReservationChannel.Digital && item.Status == ReservationStatus.Confirmed, cancellationToken);
+        if (reservation is null) return null;
+        var issued = reservation.Seats.Where(seat => seat.Ticket is not null && seat.Passenger is not null).ToArray();
+        if (issued.Length == 0) return null;
+
+        var tripSeatIds = issued.Select(seat => seat.TripSeatId).ToArray();
+        var tripSeats = await dbContext.TripSeats.AsNoTracking().Where(item => tripSeatIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, cancellationToken);
+        if (issued.Any(seat => !tripSeats.ContainsKey(seat.TripSeatId))) return null;
+        var trip = await schedulingApi.GetOnlineTripPaymentDetailsAsync(reservation.TripId, cancellationToken);
+        var agency = (await companiesApi.GetPublicAgenciesAsync([reservation.AgencyId], cancellationToken)).SingleOrDefault();
+        if (trip is null || agency is null) return null;
+
+        var groupingSeats = issued.Select(seat => new PassengerGroupingSeat(seat.Id, tripSeats[seat.TripSeatId].SeatNumber,
+            tripSeats[seat.TripSeatId].Floor, seat.Passenger!.DocumentType?.ToString(), seat.Passenger.DocumentNumber,
+            seat.Passenger.FirstNames, seat.Passenger.LastNames));
+        var keys = PassengerTicketGrouping.KeysBySeat(groupingSeats);
+        var tickets = issued.OrderBy(seat => tripSeats[seat.TripSeatId].SeatNumber).ThenBy(seat => tripSeats[seat.TripSeatId].Floor)
+            .Select(seat => new OnlineReservationTicket(seat.Id, tripSeats[seat.TripSeatId].SeatNumber,
+                tripSeats[seat.TripSeatId].Floor, seat.Ticket!.Code, seat.Passenger!.DocumentType?.ToString(),
+                seat.Passenger.DocumentNumber, seat.Passenger.FirstNames, seat.Passenger.LastNames, keys[seat.Id])).ToArray();
+        return new OnlineReservationTicketsDetails(reservation.Id, reservation.TripId, reservation.AgencyId,
+            agency.CompanyName, trip.Origin, trip.Destination, trip.DepartureAtUtc, trip.VehicleName, trip.VehicleModelName,
+            agency.AgencyName, tickets);
     }
 
     public async Task<ConfirmedOnlineReservation> ConfirmOwnedReservationAsync(ConfirmOnlineReservationRequest request,

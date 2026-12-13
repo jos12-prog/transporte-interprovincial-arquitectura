@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Builder;
+﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
@@ -40,11 +40,11 @@ public static class ReservationsEndpoints
                 }
                 catch (ReservationValidationException exception)
                 {
-                    return Problem(StatusCodes.Status400BadRequest, "Invalid request", exception.Message);
+                    return Problem(StatusCodes.Status400BadRequest, "Solicitud inválida", exception.Message);
                 }
                 catch (ReservationNotFoundException exception)
                 {
-                    return Problem(StatusCodes.Status404NotFound, "Trip not found", exception.Message);
+                    return Problem(StatusCodes.Status404NotFound, "Viaje no encontrado", exception.Message);
                 }
             })
             .WithName("GetTripSeatMap")
@@ -67,15 +67,15 @@ public static class ReservationsEndpoints
                 }
                 catch (ReservationValidationException exception)
                 {
-                    return Problem(StatusCodes.Status400BadRequest, "Invalid request", exception.Message);
+                    return Problem(StatusCodes.Status400BadRequest, "Solicitud inválida", exception.Message);
                 }
                 catch (ReservationNotFoundException exception)
                 {
-                    return Problem(StatusCodes.Status404NotFound, "Seat not found", exception.Message);
+                    return Problem(StatusCodes.Status404NotFound, "Asientos no encontrados", exception.Message);
                 }
                 catch (ReservationConflictException exception)
                 {
-                    return Problem(StatusCodes.Status409Conflict, "Seat conflict", exception.Message);
+                    return Problem(StatusCodes.Status409Conflict, "Asiento no disponible", exception.Message);
                 }
             })
             .WithName("CreateReservationHold")
@@ -100,11 +100,11 @@ public static class ReservationsEndpoints
                 }
                 catch (ReservationNotFoundException exception)
                 {
-                    return Problem(StatusCodes.Status404NotFound, "Hold not found", exception.Message);
+                    return Problem(StatusCodes.Status404NotFound, "Retención no encontrada", exception.Message);
                 }
                 catch (ReservationConflictException exception)
                 {
-                    return Problem(StatusCodes.Status409Conflict, "Hold conflict", exception.Message);
+                    return Problem(StatusCodes.Status409Conflict, "La retención ya no está activa", exception.Message);
                 }
             })
             .WithName("ReleaseReservationHold")
