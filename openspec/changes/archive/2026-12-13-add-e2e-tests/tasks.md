@@ -26,7 +26,7 @@
 ## 4. Integración continua
 
 - [x] 4.1 Crear `.github/workflows/e2e.yml` para push a `main` y `workflow_dispatch`, generar credenciales efímeras y JWT como el job API existente, usar proveedores Fake y arrancar Compose; verificar sintaxis YAML y que `ci.yml` no cambia.
-- [ ] 4.2 Agregar esperas de salud de API y frontend, instalación Node 22.20.0/`npm ci`/Chromium, ejecución Playwright y subida `if: always()` del artefacto `e2e-report`; agregar cleanup `if: always()` con `docker compose down --remove-orphans` (sin borrar volúmenes) y borrado de llaves temporales; verificar ejecución satisfactoria del workflow.
+- [x] 4.2 Agregar esperas de salud de API y frontend, instalación Node 22.20.0/`npm ci`/Chromium, ejecución Playwright y subida `if: always()` del artefacto `e2e-report`; agregar cleanup `if: always()` con `docker compose down --remove-orphans` (sin borrar volúmenes) y borrado de llaves temporales; verificar ejecución satisfactoria del workflow.
 
 ## 5. Verificación local y cierre
 
