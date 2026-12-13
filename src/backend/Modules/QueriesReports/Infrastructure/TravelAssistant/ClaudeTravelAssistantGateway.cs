@@ -120,7 +120,7 @@ public sealed class ClaudeTravelAssistantGateway(HttpClient httpClient, IConfigu
                 "departureTo": { "type": ["string", "null"] },
                 "maxPrice": { "type": ["number", "null"] },
                 "clarificationQuestion": { "type": ["string", "null"] },
-                "faqTopic": { "type": ["string", "null"], "enum": ["como_reservar", "metodos_pago", "retencion_asientos", "descargar_pasaje", "cuenta_requerida", "documentos_abordar", null] }
+                "faqTopic": { "anyOf": [ { "type": "string", "enum": ["como_reservar", "metodos_pago", "retencion_asientos", "descargar_pasaje", "cuenta_requerida", "documentos_abordar"] }, { "type": "null" } ] }
               },
               "required": ["origin", "destination", "date", "departureFrom", "departureTo", "maxPrice", "clarificationQuestion", "faqTopic"],
               "additionalProperties": false
