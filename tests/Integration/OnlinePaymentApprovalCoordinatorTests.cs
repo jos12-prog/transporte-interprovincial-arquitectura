@@ -158,6 +158,9 @@ public sealed class OnlinePaymentApprovalCoordinatorTests
         public Task<OnlinePassengerTicketPdfDetails?> GetOwnedPassengerTicketPdfDetailsAsync(Guid passengerUserId,
             string ticketCode, CancellationToken cancellationToken = default) => Task.FromResult<OnlinePassengerTicketPdfDetails?>(null);
 
+        public Task<OnlineReservationTicketsDetails?> GetOwnedReservationTicketsAsync(Guid passengerUserId, Guid reservationId,
+            CancellationToken cancellationToken = default) => Task.FromResult<OnlineReservationTicketsDetails?>(null);
+
         public async Task<ConfirmedOnlineReservation> ConfirmOwnedReservationAsync(ConfirmOnlineReservationRequest request,
             CancellationToken cancellationToken = default)
         {

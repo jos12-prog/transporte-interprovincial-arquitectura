@@ -265,6 +265,9 @@ public sealed class OnlinePaymentUseCaseTests
             string ticketCode, CancellationToken cancellationToken = default) => Task.FromResult(
                 TicketPdfDetails?.TicketCode == ticketCode ? TicketPdfDetails : null);
 
+        public Task<OnlineReservationTicketsDetails?> GetOwnedReservationTicketsAsync(Guid passengerUserId, Guid reservationId,
+            CancellationToken cancellationToken = default) => Task.FromResult<OnlineReservationTicketsDetails?>(null);
+
         public Task<ConfirmedOnlineReservation> ConfirmOwnedReservationAsync(ConfirmOnlineReservationRequest request,
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
-import type { TripSearchResult } from '@/api/trips';
+import { limaToday, type TripSearchResult } from '@/api/trips';
 import { getTripContext } from '@/lib/tripContextSession';
 
 const sampleTrip: TripSearchResult = {
@@ -13,7 +13,7 @@ const sampleTrip: TripSearchResult = {
   agencyName: 'Agencia Ayacucho',
   agencyCity: 'Ayacucho',
   origin: 'Ayacucho',
-  destination: 'Lima',
+  destination: 'Huanta',
   departureAtUtc: '2026-11-23T13:00:00Z',
   arrivalAtUtc: '2026-11-23T22:00:00Z',
   vehicleModelName: 'Bus 1 piso',
@@ -54,7 +54,7 @@ describe('passenger trip search screens', () => {
   it('shows a loading skeleton while the real search request is pending', () => {
     (global.fetch as jest.Mock).mockReturnValue(new Promise(() => undefined));
 
-    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
 
     expect(screen.getByRole('status', { name: 'Cargando viajes' })).toBeInTheDocument();
   });
@@ -62,30 +62,31 @@ describe('passenger trip search screens', () => {
   it('renders the company, agency, route, vehicle, fare, and free-seat count from the API', async () => {
     mockApiResponse([sampleTrip]);
 
-    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
 
     expect(await screen.findByRole('heading', { name: 'Andes Express' })).toBeInTheDocument();
     const tripCard = screen.getByRole('article');
     expect(within(tripCard).getByText('Agencia Ayacucho')).toBeInTheDocument();
     expect(within(tripCard).getByText('Bus 1 piso')).toBeInTheDocument();
     expect(within(tripCard).getByText('21 asientos libres')).toBeInTheDocument();
-    expect(within(tripCard).getByRole('link', { name: 'Elegir asientos' })).toHaveAttribute(
+    expect(within(tripCard).getByRole('link', { name: 'Elegir asiento' })).toHaveAttribute(
       'href',
       '/pasajero/viajes/trip-1/asientos',
     );
-    expect(screen.getAllByText('Ayacucho').length).toBeGreaterThan(0);
-    expect(screen.getByText('Lima')).toBeInTheDocument();
+    expect(within(tripCard).getAllByText('Ayacucho')).toHaveLength(2);
+    expect(within(tripCard).getByText('Huanta')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ayacucho a Huanta' })).toBeInTheDocument();
   });
 
   it('saves the public trip context before opening its seat map', async () => {
     sessionStorage.clear();
     mockApiResponse([sampleTrip]);
-    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
-    const chooseSeats = await screen.findByRole('link', { name: 'Elegir asientos' });
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
+    const chooseSeats = await screen.findByRole('link', { name: 'Elegir asiento' });
     fireEvent.click(chooseSeats);
     expect(getTripContext('trip-1')).toEqual({
       trip: sampleTrip,
-      search: '?origin=Ayacucho&destination=Lima&date=2026-11-23',
+      search: '?origin=Ayacucho&destination=Huanta&date=2026-11-23',
     });
   });
 
@@ -103,14 +104,14 @@ describe('passenger trip search screens', () => {
     renderRoutes('/pasajero', { accessToken: 'passenger-token', expiresAtUtc: '2099-12-02T00:00:00Z', user: { id: 'p-1', role: 'passenger', fullName: 'Ana Quispe', email: 'ana@example.test' } });
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument();
     expect(await screen.findByText('Tu próximo viaje')).toBeInTheDocument();
-    expect(screen.getByText('Paga con tarjeta de forma segura con Mercado Pago')).toBeInTheDocument();
-    expect(screen.getByText('Con código QR, listo para descargar')).toBeInTheDocument();
+    expect(screen.getByText('Pago seguro con tarjeta')).toBeInTheDocument();
+    expect(screen.getByText('Pasaje digital con QR')).toBeInTheDocument();
   });
 
   it('shows a retryable error when the API request fails', async () => {
     (global.fetch as jest.Mock).mockRejectedValue(new Error('API no disponible'));
 
-    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('API no disponible');
     expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument();
@@ -119,7 +120,7 @@ describe('passenger trip search screens', () => {
   it('submits agency, departure-time, and fare filters to the search API', async () => {
     const fetchMock = global.fetch as jest.Mock;
     fetchMock.mockResolvedValueOnce(apiResponse([sampleTrip])).mockResolvedValueOnce(apiResponse([]));
-    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Lima&date=2026-11-23');
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
     await screen.findByRole('heading', { name: 'Andes Express' });
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Agencia' }), { target: { value: 'agency-1' } });
@@ -139,9 +140,99 @@ describe('passenger trip search screens', () => {
 
     renderRoutes('/pasajero');
     fireEvent.change(screen.getByRole('combobox', { name: 'Origen' }), { target: { value: 'Ayacucho' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Destino' }), { target: { value: 'Lima' } });
-    fireEvent.click(screen.getByRole('button', { name: /Buscar viajes/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Destino' }), { target: { value: 'Huanta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar pasajes' }));
 
     expect(await screen.findByRole('heading', { name: 'Andes Express' })).toBeInTheDocument();
+  });
+
+  it('opens the home with Ayacucho to Huanta, today, and no Lima anywhere', () => {
+    renderRoutes('/pasajero');
+    expect(screen.getByRole('combobox', { name: 'Origen' })).toHaveValue('Ayacucho');
+    expect(screen.getByRole('combobox', { name: 'Destino' })).toHaveValue('Huanta');
+    expect(screen.getByLabelText('Fecha de viaje')).toHaveValue(limaToday());
+    expect(document.body).not.toHaveTextContent(/lima/i);
+    document.querySelectorAll('img').forEach(image => expect(image.getAttribute('alt') ?? '').not.toMatch(/lima/i));
+  });
+
+  it('lists the popular routes from Ayacucho including Cangallo with daily departures', () => {
+    renderRoutes('/pasajero');
+    const routes = screen.getByRole('region', { name: 'Rutas populares desde Ayacucho' });
+    expect(within(routes).getAllByRole('button')).toHaveLength(4);
+    expect(within(routes).getByRole('button', { name: /Ayacucho\s+a\s+Cangallo/ })).toHaveTextContent('Salidas diarias');
+  });
+
+  it('opens results with today and the chosen origin and destination when picking a popular route', async () => {
+    mockApiResponse([]);
+    renderRoutes('/pasajero');
+    fireEvent.click(screen.getByRole('button', { name: /Ayacucho\s+a\s+Cangallo/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ayacucho a Cangallo' })).toBeInTheDocument();
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0] as string, 'http://localhost');
+    expect(url.searchParams.get('origin')).toBe('Ayacucho');
+    expect(url.searchParams.get('destination')).toBe('Cangallo');
+    expect(url.searchParams.get('date')).toBe(limaToday());
+  });
+
+  it('searches Huanta to Ayacucho after swapping the route', async () => {
+    mockApiResponse([]);
+    renderRoutes('/pasajero');
+    fireEvent.click(screen.getByRole('button', { name: 'Intercambiar origen y destino' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar pasajes' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Huanta a Ayacucho' })).toBeInTheDocument();
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0] as string, 'http://localhost');
+    expect(url.searchParams.get('origin')).toBe('Huanta');
+    expect(url.searchParams.get('destination')).toBe('Ayacucho');
+  });
+
+  it('blocks the search when origin and destination are the same', () => {
+    renderRoutes('/pasajero');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Destino' }), { target: { value: 'Ayacucho' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar pasajes' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('El origen y el destino deben ser distintos.');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('explains how to buy in four steps and the 10-minute hold', () => {
+    renderRoutes('/pasajero');
+    const steps = within(screen.getByRole('region', { name: 'Cómo comprar tu pasaje' })).getAllByRole('listitem');
+    expect(steps).toHaveLength(4);
+    expect(screen.getByText('Asiento retenido 10 minutos')).toBeInTheDocument();
+  });
+
+  it('lets the passenger edit the search from the results summary', async () => {
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockResolvedValue(apiResponse([sampleTrip]));
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2099-01-05');
+    await screen.findByRole('heading', { name: 'Andes Express' });
+    const summary = screen.getByRole('region', { name: 'Resumen de tu búsqueda' });
+    fireEvent.change(within(summary).getByRole('combobox', { name: 'Destino' }), { target: { value: 'Puquio' } });
+    fireEvent.click(within(summary).getByRole('button', { name: 'Actualizar búsqueda' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ayacucho a Puquio' })).toBeInTheDocument();
+    const url = new URL(fetchMock.mock.calls[1][0] as string, 'http://localhost');
+    expect(url.searchParams.get('destination')).toBe('Puquio');
+    expect(url.searchParams.get('date')).toBe('2099-01-05');
+  });
+
+  it('offers the next day when there are no departures', async () => {
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockResolvedValue(apiResponse([]));
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver el día siguiente' }));
+    await screen.findByRole('heading', { level: 1, name: 'Ayacucho a Huanta' });
+    const url = new URL(fetchMock.mock.calls[1][0] as string, 'http://localhost');
+    expect(url.searchParams.get('date')).toBe('2026-11-24');
+  });
+
+  it('asks to complete the search when results are opened without parameters', () => {
+    renderRoutes('/pasajero/resultados');
+    expect(screen.getByRole('heading', { name: 'Prepara tu búsqueda' })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: /Buscar viajes/ })).toHaveAttribute('href', '/pasajero');
+  });
+
+  it('reemplaza un error técnico en inglés del servidor por un mensaje en español', async () => {
+    mockApiResponse({ title: 'Bad Request', detail: "Value cannot be null. (Parameter 'origin')" }, false, 400);
+    renderRoutes('/pasajero/resultados?origin=Ayacucho&destination=Huanta&date=2026-11-23');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos buscar viajes. Inténtalo de nuevo.');
+    expect(screen.queryByText(/Parameter/)).not.toBeInTheDocument();
   });
 });

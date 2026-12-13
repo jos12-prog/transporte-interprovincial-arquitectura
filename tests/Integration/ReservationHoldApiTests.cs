@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -145,6 +145,18 @@ public sealed class ReservationHoldApiTests
         });
         Assert.Equal(HttpStatusCode.BadRequest, elevenSeatResponse.StatusCode);
         Assert.Equal("application/problem+json", elevenSeatResponse.Content.Headers.ContentType?.MediaType);
+        await AssertSpanishProblemAsync(elevenSeatResponse, "Solicitud inválida", "Selecciona entre 1 y 10 asientos.");
+        using (var emptyHold = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new { tripId = trip.TripId, tripSeatIds = Array.Empty<Guid>() }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, emptyHold.StatusCode);
+            await AssertSpanishProblemAsync(emptyHold, "Solicitud inválida", "Selecciona entre 1 y 10 asientos.");
+        }
+        using (var unknownSeat = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new { tripId = trip.TripId, tripSeatIds = new[] { Guid.NewGuid() } }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknownSeat.StatusCode);
+            await AssertSpanishProblemAsync(unknownSeat, "Asientos no encontrados",
+                "Alguno de los asientos ya no existe en este viaje. Vuelve a elegir tus asientos.");
+        }
         Assert.Equal(1, await environment.CountActiveReservationsAsync());
 
         using var conflictedResponse = await environment.Client.PostAsJsonAsync("/api/v1/reservations/holds", new
@@ -153,11 +165,13 @@ public sealed class ReservationHoldApiTests
             tripSeatIds = new[] { seatIds[0] }
         });
         Assert.Equal(HttpStatusCode.Conflict, conflictedResponse.StatusCode);
+        await AssertSpanishProblemAsync(conflictedResponse, "Asiento no disponible", "El asiento ya no está disponible. Elige otro.");
 
         using var wrongToken = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/reservations/holds/{hold.ReservationId}");
         wrongToken.Headers.Add("X-Hold-Token", "invalid-token");
         using var wrongTokenResponse = await environment.Client.SendAsync(wrongToken);
         Assert.Equal(HttpStatusCode.NotFound, wrongTokenResponse.StatusCode);
+        await AssertSpanishProblemAsync(wrongTokenResponse, "Retención no encontrada", "La retención no existe o no te pertenece.");
 
         using var release = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/reservations/holds/{hold.ReservationId}");
         release.Headers.Add("X-Hold-Token", hold.HoldToken);
@@ -166,9 +180,33 @@ public sealed class ReservationHoldApiTests
         Assert.Empty(await releasedResponse.Content.ReadAsByteArrayAsync());
         Assert.Equal(0, await environment.CountActiveReservationsAsync());
 
+        var passengerPayload = new
+        {
+            contactPhone = "987654321",
+            contactEmail = "ana@example.test",
+            whatsappConsent = false,
+            passengers = new[]
+            {
+                new { reservationSeatId = Guid.NewGuid(), documentType = "Dni", documentNumber = "12345678",
+                    firstNames = "Ana", lastNames = "Pérez" }
+            }
+        };
+        using (var missingReservation = await environment.Client.PutAsJsonAsync($"/api/v1/reservations/{Guid.NewGuid()}/passengers", passengerPayload))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, missingReservation.StatusCode);
+            await AssertSpanishProblemAsync(missingReservation, "Reserva no encontrada", "La reserva no existe o no te pertenece.");
+        }
+        using (var inactiveHold = await environment.Client.PutAsJsonAsync($"/api/v1/reservations/{hold.ReservationId}/passengers", passengerPayload))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, inactiveHold.StatusCode);
+            await AssertSpanishProblemAsync(inactiveHold, "La retención ya no está activa",
+                "La retención ya no está activa. Vuelve a elegir tus asientos.");
+        }
+
         using var missingMap = await environment.Client.GetAsync($"/api/v1/trips/{Guid.NewGuid()}/seats");
         Assert.Equal(HttpStatusCode.NotFound, missingMap.StatusCode);
         Assert.Contains("application/problem+json", missingMap.Content.Headers.ContentType?.MediaType);
+        await AssertSpanishProblemAsync(missingMap, "Viaje no encontrado", "El viaje no existe o ya no está disponible.");
 
         using var swaggerResponse = await environment.Client.GetAsync("/swagger/v1/swagger.json");
         using var swagger = JsonDocument.Parse(await swaggerResponse.Content.ReadAsStringAsync());
@@ -243,6 +281,15 @@ public sealed class ReservationHoldApiTests
     private sealed record TripSeatMapResponse(Guid TripId, SeatResponse[] Seats);
     private sealed record SeatResponse(Guid TripSeatId, string Status);
     private sealed record SeedTrip(Guid TripId, Guid CompanyId, Guid AgencyId, int SeatCapacity);
+
+    private static async Task AssertSpanishProblemAsync(HttpResponseMessage response, string title, string detail)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(body);
+        Assert.Equal(title, json.RootElement.GetProperty("title").GetString());
+        Assert.Equal(detail, json.RootElement.GetProperty("detail").GetString());
+        Assert.DoesNotContain("Parameter", body);
+    }
 
     private static async Task AssertProblemDetailsAsync(HttpResponseMessage response, HttpStatusCode expectedStatus)
     {

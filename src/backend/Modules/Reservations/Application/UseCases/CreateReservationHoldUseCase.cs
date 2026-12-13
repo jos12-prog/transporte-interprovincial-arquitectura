@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using TransportPlatform.Modules.Reservations.Application.Contracts;
 using TransportPlatform.Modules.Reservations.Domain.Entities;
@@ -15,41 +15,41 @@ public sealed class CreateReservationHoldUseCase(IReservationRepository reposito
         ArgumentNullException.ThrowIfNull(request);
         if (passengerUserId == Guid.Empty)
         {
-            throw new ReservationValidationException("An authenticated passenger is required.");
+            throw new ReservationValidationException("Inicia sesión como pasajero para retener asientos.");
         }
 
         if (request.TripId == Guid.Empty)
         {
-            throw new ReservationValidationException("A trip identifier is required.");
+            throw new ReservationValidationException("Selecciona un viaje para continuar.");
         }
 
         if (request.TripSeatIds is null || request.TripSeatIds.Count is < 1 or > Reservation.MaximumSeatsPerHold)
         {
-            throw new ReservationValidationException($"A hold must contain between 1 and {Reservation.MaximumSeatsPerHold} seats.");
+            throw new ReservationValidationException($"Selecciona entre 1 y {Reservation.MaximumSeatsPerHold} asientos.");
         }
 
         if (request.TripSeatIds.Any(id => id == Guid.Empty) || request.TripSeatIds.Distinct().Count() != request.TripSeatIds.Count)
         {
-            throw new ReservationValidationException("Trip seat identifiers must be non-empty and unique.");
+            throw new ReservationValidationException("Los asientos seleccionados no son válidos. Vuelve a elegirlos.");
         }
 
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         var now = timeProvider.GetUtcNow();
         var tripSeats = await repository.GetTripSeatsAsync(request.TripId, cancellationToken)
-            ?? throw new ReservationNotFoundException("Trip was not found.");
+            ?? throw new ReservationNotFoundException("El viaje ya no está disponible para la venta.");
         var requestedIds = request.TripSeatIds.ToHashSet();
         var selectedSeats = tripSeats.Where(seat => requestedIds.Contains(seat.Id)).ToArray();
         if (selectedSeats.Length != request.TripSeatIds.Count)
         {
-            throw new ReservationNotFoundException("One or more trip seats were not found.");
+            throw new ReservationNotFoundException("Alguno de los asientos ya no existe en este viaje. Vuelve a elegir tus asientos.");
         }
 
         var companyId = selectedSeats[0].CompanyId;
         var agencyId = selectedSeats[0].AgencyId;
         if (selectedSeats.Any(seat => seat.CompanyId != companyId || seat.AgencyId != agencyId))
         {
-            throw new ReservationNotFoundException("One or more trip seats were not found.");
+            throw new ReservationNotFoundException("Alguno de los asientos ya no existe en este viaje. Vuelve a elegir tus asientos.");
         }
 
         var reservation = Reservation.CreateDigitalHold(Guid.NewGuid(), companyId, agencyId,

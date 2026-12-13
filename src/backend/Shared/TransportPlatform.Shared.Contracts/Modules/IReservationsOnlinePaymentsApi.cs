@@ -19,6 +19,12 @@ public interface IReservationsOnlinePaymentsApi
         string ticketCode,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Pasajes emitidos de una reserva digital propia; ajena, inexistente o sin pasajes emitidos devuelve null.</summary>
+    Task<OnlineReservationTicketsDetails?> GetOwnedReservationTicketsAsync(
+        Guid passengerUserId,
+        Guid reservationId,
+        CancellationToken cancellationToken = default);
+
     Task<ConfirmedOnlineReservation> ConfirmOwnedReservationAsync(
         ConfirmOnlineReservationRequest request,
         CancellationToken cancellationToken = default);

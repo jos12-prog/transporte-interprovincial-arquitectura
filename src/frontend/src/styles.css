@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  color: #111b19;
+  background: #f6f8f7;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -30,6 +30,12 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
 .drawer-body { min-height: 0; flex: 1; overflow-y: auto; padding: 24px; }
 .drawer-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e5e7eb; background: #fff; padding: 16px 24px; }
 
@@ -37,4 +43,15 @@ a {
   .animate-auth-enter { animation-name: auth-fade !important; }
   .animate-menu-in { animation: none !important; }
   .animate-spin { animation: none !important; }
+  .animate-fade-up,
+  .animate-route-draw,
+  .animate-stop-in,
+  .animate-seat-pop,
+  .animate-shimmer { animation: none !important; }
+}
+
+/* Quita la barra de desplazamiento visible sin perder el desplazamiento táctil/teclado. */
+@layer utilities {
+  .scrollbar-none { scrollbar-width: none; -ms-overflow-style: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
 }
