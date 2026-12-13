@@ -9,6 +9,19 @@ internal sealed class EfTripSearchReadRepository(TransportSchedulingDbContext db
 {
     private static readonly TimeSpan LimaOffset = TimeSpan.FromHours(-5);
 
+    public async Task<IReadOnlyList<ActiveRouteCityCandidate>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default)
+    {
+        var origins = await dbContext.Routes.AsNoTracking()
+            .Where(route => route.IsActive)
+            .Select(route => new ActiveRouteCityCandidate(route.CompanyId, route.OriginCity))
+            .ToArrayAsync(cancellationToken);
+        var destinations = await dbContext.Routes.AsNoTracking()
+            .Where(route => route.IsActive)
+            .Select(route => new ActiveRouteCityCandidate(route.CompanyId, route.DestinationCity))
+            .ToArrayAsync(cancellationToken);
+        return origins.Concat(destinations).ToArray();
+    }
+
     public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
         (from trip in dbContext.Trips.AsNoTracking()
          join route in dbContext.Routes.AsNoTracking() on trip.RouteId equals route.Id

@@ -70,6 +70,8 @@ public sealed class TripSearchRedisCacheTests
 
     private sealed class FakeTransportSchedulingApi(IReadOnlyList<ScheduledTripSummary> trips) : ITransportSchedulingApi
     {
+        public Task<IReadOnlyList<string>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
         public int CallCount { get; private set; }
 
         public Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
@@ -89,6 +91,8 @@ public sealed class TripSearchRedisCacheTests
 
     private sealed class FakeCompaniesAgenciesApi(IReadOnlyList<PublicAgencySummary> agencies) : ICompaniesAgenciesApi
     {
+        public Task<IReadOnlyList<PublicCompanyStatus>> GetPublicCompanyStatusesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PublicCompanyStatus>>(Array.Empty<PublicCompanyStatus>());
         public int CallCount { get; private set; }
 
         public Task<IReadOnlyList<PublicAgencySummary>> GetPublicAgenciesAsync(

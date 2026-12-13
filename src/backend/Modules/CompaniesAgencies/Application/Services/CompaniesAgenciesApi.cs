@@ -71,6 +71,15 @@ public sealed class CompaniesAgenciesApi(
         return directoryRepository.GetPublicAgenciesAsync(agencyIds.Distinct().ToArray(), cancellationToken);
     }
 
+    public Task<IReadOnlyList<PublicCompanyStatus>> GetPublicCompanyStatusesAsync(
+        IReadOnlyCollection<Guid> companyIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(companyIds);
+        if (companyIds.Count == 0) return Task.FromResult<IReadOnlyList<PublicCompanyStatus>>(Array.Empty<PublicCompanyStatus>());
+        return directoryRepository.GetPublicCompanyStatusesAsync(companyIds.Distinct().ToArray(), cancellationToken);
+    }
+
     private static CompanyAdminDto ToDto(Company company) => new(
         company.Id, company.Name, company.TaxId, company.ContactName, company.ContactPhone, company.IsActive);
 

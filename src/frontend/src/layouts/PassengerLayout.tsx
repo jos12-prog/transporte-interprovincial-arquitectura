@@ -1,19 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
-import { Bell, ChevronDown, CircleHelp, Search, Ticket, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, ChevronDown, CircleHelp, Search, Sparkles, Ticket, UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoMark from '@/assets/brand/logo-mark.svg';
 import { useAuth } from '@/auth/AuthContext';
 import { roleLabel } from '@/api/identity';
+import { AssistantPanel } from '@/components/passenger/AssistantPanel';
 
 export function PassengerLayout() {
   const { session, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
   // En asientos, datos y pago la barra de resumen ocupa el borde inferior en móvil: se oculta la navegación inferior.
-  const checkoutFlow = /^\/pasajero\/(viajes\/[^/]+\/asientos|reservas\/[^/]+\/(pasajeros|pago))\/?$/.test(location.pathname);
+  const checkoutFlow = /^\/pasajero\/(viajes\/[^/]+\/asientos|reservas\/[^/]+\/(pasajeros|pago|emitido))\/?$/.test(location.pathname);
   const searchActive = !location.pathname.startsWith('/pasajero/pasajes') && location.pathname !== '/ayuda';
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -64,6 +67,8 @@ export function PassengerLayout() {
         <Outlet />
       </main>
       <footer className={`border-t border-neutral-200 bg-white py-5 text-xs text-neutral-600 sm:pb-5 ${checkoutFlow ? 'pb-5' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}><div className="mx-auto flex max-w-container flex-col gap-3 px-page-gutter sm:flex-row sm:justify-between"><span>© 2026 RutaAndina · Ayacucho, Perú</span><span className="flex flex-wrap gap-x-4"><Link className={`inline-flex min-h-11 items-center rounded-button hover-fine:text-primary-700 sm:min-h-0 ${focusRing}`} to="#terminos">Términos</Link><Link className={`inline-flex min-h-11 items-center rounded-button hover-fine:text-primary-700 sm:min-h-0 ${focusRing}`} to="#privacidad">Privacidad</Link><Link className={`inline-flex min-h-11 items-center rounded-button hover-fine:text-primary-700 sm:min-h-0 ${focusRing}`} to="#libro">Libro de reclamaciones</Link></span></div></footer>
+      {checkoutFlow ? null : <button type="button" onClick={() => setAssistantOpen(true)} className={`fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex min-h-12 items-center gap-2 rounded-pill bg-primary-800 px-4 text-sm font-bold text-white shadow-layered transition-transform duration-press ease-brand-out hover:bg-primary-900 active:scale-[.97] sm:bottom-6 ${focusRing}`}><Sparkles aria-hidden="true" size={18} />Asistente</button>}
+      {!checkoutFlow && assistantOpen ? <AssistantPanel onClose={closeAssistant} /> : null}
       {checkoutFlow ? null : <nav aria-label="Navegación inferior pasajero" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 gap-1 border-t border-neutral-200 bg-white px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 sm:hidden">
         <Link aria-current={searchActive ? 'page' : undefined} to="/pasajero" className={bottomLink(searchActive)}><Search aria-hidden="true" size={20} />Buscar viajes</Link>
         <NavLink to="/pasajero/pasajes" className={({ isActive }) => bottomLink(isActive)}><Ticket aria-hidden="true" size={20} />Mis viajes</NavLink>

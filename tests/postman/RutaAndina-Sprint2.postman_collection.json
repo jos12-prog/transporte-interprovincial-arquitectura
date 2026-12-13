@@ -417,6 +417,49 @@
       ]
     },
     {
+      "name": "Asistente de viajes (público)",
+      "item": [
+        {
+          "name": "Asistente — consulta válida (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"Quiero viajar mañana a Huanta\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/assistant/trip-query"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('asistente responde 200 sin sesión', () => pm.response.to.have.status(200));",
+              "pm.test('respuesta cumple contrato público y HH:mm', () => { const body = pm.response.json(); pm.expect(body.reply).to.be.a('string'); pm.expect(body.aiGenerated).to.eql(true); pm.expect(body.trips).to.be.an('array'); pm.expect(body.interpretation.destination).to.eql('Huanta'); if (body.interpretation.departureFrom !== null) pm.expect(body.interpretation.departureFrom).to.match(/^\\d{2}:\\d{2}$/); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Asistente — mensaje inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/problem+json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"message\": \"ab\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/v1/assistant/trip-query"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('mensaje inválido responde 400', () => pm.response.to.have.status(400));",
+              "pm.test('400 contiene ValidationProblemDetails en español', () => { const body = pm.response.json(); pm.expect(body.status).to.eql(400); pm.expect(body.title).to.be.a('string'); pm.expect(body.errors).to.have.property('message'); });"
+            ] }
+          }]
+        }
+      ]
+    },
+    {
       "name": "Autenticación e identidad",
       "item": [
         {

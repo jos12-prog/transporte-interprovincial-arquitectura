@@ -79,6 +79,10 @@ services:
       MERCADOPAGO_PUBLIC_KEY: ${MERCADOPAGO_PUBLIC_KEY:-}
       MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-}
       MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-}
+      FORWARDED_TRUSTED_NETWORKS: ${FORWARDED_TRUSTED_NETWORKS:-172.29.0.0/24}
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-Fake}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-opus-5-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - ${JWT_KEYS_DIRECTORY:-./.secrets/jwt}:/run/jwt-keys:ro
     ports:
@@ -114,3 +118,9 @@ services:
 
 volumes:
   postgres-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24

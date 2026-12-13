@@ -157,6 +157,29 @@ public sealed class TripSearchApplicationTests
     }
 
     [Fact]
+    public async Task ActiveRouteCitiesAreDistinctSortedAndExcludeInactiveCompanies()
+    {
+        var activeCompanyId = Guid.NewGuid();
+        var inactiveCompanyId = Guid.NewGuid();
+        var repository = new FakeTripSearchReadRepository([], [
+            new ActiveRouteCityCandidate(activeCompanyId, "Huanta"),
+            new ActiveRouteCityCandidate(activeCompanyId, "Ayacucho"),
+            new ActiveRouteCityCandidate(activeCompanyId, "Huanta"),
+            new ActiveRouteCityCandidate(inactiveCompanyId, "Puquio")
+        ]);
+        var companies = new FakeCompaniesAgenciesApi([], [
+            new PublicCompanyStatus(activeCompanyId, true),
+            new PublicCompanyStatus(inactiveCompanyId, false)
+        ]);
+        var api = new TransportSchedulingApi(repository, new FakeReservationsApi(new Dictionary<Guid, int>()), companiesAgencies: companies);
+
+        var cities = await api.GetActiveRouteCitiesAsync();
+
+        Assert.Equal(new[] { "Ayacucho", "Huanta" }, cities);
+        Assert.Equal(new[] { activeCompanyId, inactiveCompanyId }, companies.RequestedCompanyIds);
+    }
+
+    [Fact]
     public async Task TransportSchedulingApiReturnsNullForMissingTripWithoutCrossModuleAccess()
     {
         var repository = new FakeTripSearchReadRepository([]);
@@ -194,6 +217,8 @@ public sealed class TripSearchApplicationTests
 
     private sealed class FakeTransportSchedulingApi(IReadOnlyList<ScheduledTripSummary> trips) : ITransportSchedulingApi
     {
+        public Task<IReadOnlyList<string>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
         public TripSearchCriteria? Criteria { get; private set; }
         public int CallCount { get; private set; }
 
@@ -213,8 +238,17 @@ public sealed class TripSearchApplicationTests
             Task.FromResult<OnlineTripPaymentDetails?>(null);
     }
 
-    private sealed class FakeCompaniesAgenciesApi(IReadOnlyList<PublicAgencySummary> agencies) : ICompaniesAgenciesApi
+    private sealed class FakeCompaniesAgenciesApi(IReadOnlyList<PublicAgencySummary> agencies, IReadOnlyList<PublicCompanyStatus>? companyStatuses = null) : ICompaniesAgenciesApi
     {
+        public IReadOnlyCollection<Guid>? RequestedCompanyIds { get; private set; }
+
+        public Task<IReadOnlyList<PublicCompanyStatus>> GetPublicCompanyStatusesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default)
+        {
+            RequestedCompanyIds = companyIds;
+            var statuses = companyStatuses ?? agencies.GroupBy(agency => agency.CompanyId)
+                .Select(group => new PublicCompanyStatus(group.Key, group.Any(agency => agency.CompanyIsActive))).ToArray();
+            return Task.FromResult<IReadOnlyList<PublicCompanyStatus>>(statuses.Where(status => companyIds.Contains(status.CompanyId)).ToArray());
+        }
         public IReadOnlyCollection<Guid>? RequestedAgencyIds { get; private set; }
         public int CallCount { get; private set; }
 
@@ -258,9 +292,14 @@ public sealed class TripSearchApplicationTests
         }
     }
 
-    private sealed class FakeTripSearchReadRepository(IReadOnlyList<ScheduledTripSummary> trips) : ITripSearchReadRepository
+    private sealed class FakeTripSearchReadRepository(
+        IReadOnlyList<ScheduledTripSummary> trips,
+        IReadOnlyList<ActiveRouteCityCandidate>? activeRouteCities = null) : ITripSearchReadRepository
     {
         public int LayoutLookupCount { get; private set; }
+
+        public Task<IReadOnlyList<ActiveRouteCityCandidate>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ActiveRouteCityCandidate>>(activeRouteCities ?? Array.Empty<ActiveRouteCityCandidate>());
 
         public Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(
             TripSearchCriteria criteria,
@@ -292,6 +331,10 @@ public sealed class TripSearchApplicationTests
     private sealed class FakeAgencyDirectoryRepository(IReadOnlyList<PublicAgencySummary> agencies)
         : IAgencyDirectoryRepository
     {
+        public Task<IReadOnlyList<PublicCompanyStatus>> GetPublicCompanyStatusesAsync(IReadOnlyCollection<Guid> companyIds, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PublicCompanyStatus>>(agencies.GroupBy(agency => agency.CompanyId)
+                .Where(group => companyIds.Contains(group.Key))
+                .Select(group => new PublicCompanyStatus(group.Key, group.Any(agency => agency.CompanyIsActive))).ToArray());
         public IReadOnlyCollection<Guid>? RequestedAgencyIds { get; private set; }
 
         public Task<IReadOnlyList<PublicAgencySummary>> GetPublicAgenciesAsync(
