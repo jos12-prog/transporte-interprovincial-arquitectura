@@ -62,4 +62,11 @@ describe('PassengerLayout navigation and account menu', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
+
+  it('shows the travel assistant outside checkout and keeps it hidden inside checkout', () => {
+    renderLayout('/pasajero');
+    expect(screen.getByRole('button', { name: /Asistente/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Asistente/ }));
+    expect(screen.getByRole('dialog', { name: 'Asistente de viaje' })).toBeInTheDocument();
+  });
 });

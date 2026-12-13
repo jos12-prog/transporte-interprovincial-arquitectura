@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
+using TransportPlatform.Modules.CompaniesAgencies.Infrastructure.Persistence;
 using TransportPlatform.Modules.QueriesReports.Application.UseCases;
 using TransportPlatform.Modules.Reservations.Domain.Enums;
 using TransportPlatform.Modules.Reservations.Infrastructure.Persistence;
@@ -111,6 +112,28 @@ public sealed class TripSearchEndToEndTests
 
         var seatsAfter = await ReadSeatStateAsync(factory.Services, tripIds);
         Assert.Equal(seatsBefore, seatsAfter);
+
+        var companies = schedulingScope.ServiceProvider.GetRequiredService<CompaniesAgenciesDbContext>();
+        var routeCompanyIds = await scheduling.Routes.AsNoTracking().Where(route => route.IsActive)
+            .Select(route => route.CompanyId).Distinct().ToArrayAsync();
+        var companyToDisable = await companies.Companies
+            .Where(company => company.IsActive && routeCompanyIds.Contains(company.Id))
+            .OrderBy(company => company.Id).FirstAsync();
+        var routeRows = await scheduling.Routes.AsNoTracking().Where(route => route.IsActive)
+            .Select(route => new { route.CompanyId, route.OriginCity, route.DestinationCity }).ToArrayAsync();
+        companyToDisable.SetActive(false);
+        await companies.SaveChangesAsync();
+        var activeCompanyIds = await companies.Companies.AsNoTracking().Where(company => company.IsActive)
+            .Select(company => company.Id).ToArrayAsync();
+        var expectedCities = routeRows.Where(route => activeCompanyIds.Contains(route.CompanyId))
+            .SelectMany(route => new[] { route.OriginCity, route.DestinationCity })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(city => city, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        await using var schedulingApiScope = factory.Services.CreateAsyncScope();
+        var schedulingApi = schedulingApiScope.ServiceProvider.GetRequiredService<TransportPlatform.Shared.Contracts.Modules.ITransportSchedulingApi>();
+        var actualCities = await schedulingApi.GetActiveRouteCitiesAsync();
+        Assert.Equal(expectedCities, actualCities);
     }
 
     private static async Task<SeatSnapshot[]> ReadSeatStateAsync(IServiceProvider services, IReadOnlyCollection<Guid> tripIds)

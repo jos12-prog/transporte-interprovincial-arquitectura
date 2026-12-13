@@ -6,6 +6,18 @@ namespace TransportPlatform.Modules.CompaniesAgencies.Infrastructure.Persistence
 
 internal sealed class EfAgencyDirectoryRepository(CompaniesAgenciesDbContext dbContext) : IAgencyDirectoryRepository
 {
+    public async Task<IReadOnlyList<PublicCompanyStatus>> GetPublicCompanyStatusesAsync(
+        IReadOnlyCollection<Guid> companyIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (companyIds.Count == 0) return Array.Empty<PublicCompanyStatus>();
+
+        return await dbContext.Companies.AsNoTracking()
+            .Where(company => companyIds.Contains(company.Id))
+            .Select(company => new PublicCompanyStatus(company.Id, company.IsActive))
+            .ToArrayAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<PublicAgencySummary>> GetPublicAgenciesAsync(
         IReadOnlyCollection<Guid> agencyIds,
         CancellationToken cancellationToken = default)

@@ -170,12 +170,13 @@ describe('ayuda del pasajero', () => {
 
 describe('navegación inferior en el flujo de compra', () => {
   function renderLayout(path: string) {
-    return render(<MemoryRouter initialEntries={[path]} future={future}><AuthProvider initialSession={session}><Routes><Route path="/pasajero" element={<PassengerLayout />}><Route path="viajes/:tripId/asientos" element={<h1>Asientos</h1>} /><Route path="reservas/:id/pago" element={<h1>Pago</h1>} /><Route path="pasajes" element={<h1>Mis viajes</h1>} /></Route></Routes></AuthProvider></MemoryRouter>);
+    return render(<MemoryRouter initialEntries={[path]} future={future}><AuthProvider initialSession={session}><Routes><Route path="/pasajero" element={<PassengerLayout />}><Route path="viajes/:tripId/asientos" element={<h1>Asientos</h1>} /><Route path="reservas/:id/pago" element={<h1>Pago</h1>} /><Route path="reservas/:id/emitido" element={<h1>Pasaje emitido</h1>} /><Route path="pasajes" element={<h1>Mis viajes</h1>} /></Route></Routes></AuthProvider></MemoryRouter>);
   }
 
-  it.each(['/pasajero/viajes/trip-1/asientos', '/pasajero/reservas/r1/pago'])('oculta la barra inferior en %s para dejar el resumen de compra', path => {
+  it.each(['/pasajero/viajes/trip-1/asientos', '/pasajero/reservas/r1/pago', '/pasajero/reservas/r1/emitido'])('oculta la navegación inferior y el asistente en %s', path => {
     renderLayout(path);
     expect(screen.queryByRole('navigation', { name: 'Navegación inferior pasajero' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Asistente/ })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navegación de pasajero' })).toBeInTheDocument();
   });
 

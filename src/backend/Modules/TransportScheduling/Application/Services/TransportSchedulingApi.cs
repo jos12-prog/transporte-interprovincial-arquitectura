@@ -15,6 +15,25 @@ public sealed class TransportSchedulingApi(
     private IVehicleModelAdministrationRepository AdminRepository => vehicleModelRepository
         ?? throw new InvalidOperationException("Vehicle model administration is not configured.");
 
+    public async Task<IReadOnlyList<string>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default)
+    {
+        if (companiesAgencies is null)
+            throw new InvalidOperationException("Company status lookup is not configured.");
+
+        var candidates = await tripSearchRepository.GetActiveRouteCitiesAsync(cancellationToken);
+        if (candidates.Count == 0) return Array.Empty<string>();
+
+        var statuses = await companiesAgencies.GetPublicCompanyStatusesAsync(
+            candidates.Select(candidate => candidate.CompanyId).Distinct().ToArray(), cancellationToken);
+        var activeCompanyIds = statuses.Where(status => status.IsActive).Select(status => status.CompanyId).ToHashSet();
+        return candidates.Where(candidate => activeCompanyIds.Contains(candidate.CompanyId))
+            .Select(candidate => candidate.City.Trim())
+            .Where(city => city.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(city => city, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     public async Task<IReadOnlyList<VehicleModelAdminDto>> GetVehicleModelsAsync(bool activeOnly, CancellationToken cancellationToken = default)
     {
         var models = await AdminRepository.GetVehicleModelsAsync(activeOnly, cancellationToken);

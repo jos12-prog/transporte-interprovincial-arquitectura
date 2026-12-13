@@ -265,6 +265,8 @@ public sealed class ReservationUseCaseTests
 
     private sealed class FakeSchedulingApi : ITransportSchedulingApi
     {
+        public Task<IReadOnlyList<string>> GetActiveRouteCitiesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
         public Task<OnlineTripPaymentDetails?> GetOnlineTripPaymentDetailsAsync(Guid tripId, CancellationToken cancellationToken = default) =>
             Task.FromResult<OnlineTripPaymentDetails?>(null);
         public Task<IReadOnlyList<ScheduledTripSummary>> SearchTripsAsync(TripSearchCriteria criteria, CancellationToken cancellationToken = default) =>

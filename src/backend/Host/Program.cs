@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -28,6 +30,29 @@ using TransportPlatform.Shared.Infrastructure;
 using TransportPlatform.Host;
 
 var builder = WebApplication.CreateBuilder(args);
+var trustedForwardedNetworks = builder.Configuration["FORWARDED_TRUSTED_NETWORKS"] ?? "172.29.0.0/24";
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var entry in trustedForwardedNetworks.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+    {
+        if (entry.Contains('/'))
+        {
+            options.KnownNetworks.Add(Microsoft.AspNetCore.HttpOverrides.IPNetwork.Parse(entry));
+        }
+        else if (IPAddress.TryParse(entry, out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+        else
+        {
+            throw new InvalidOperationException("FORWARDED_TRUSTED_NETWORKS must contain comma-separated IP addresses or CIDR networks.");
+        }
+    }
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Host.UsePlatformSerilog();
 builder.Services.AddSharedInfrastructure(builder.Configuration);
@@ -51,6 +76,15 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("assistant-by-ip", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
             AutoReplenishment = true
@@ -142,6 +176,7 @@ if (app.Environment.IsDevelopment())
 {
     await TransportPlatform.Host.DevelopmentDatabaseMigrator.ApplyAsync(app.Services);
 }
+app.UseForwardedHeaders();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages(async statusCodeContext =>
