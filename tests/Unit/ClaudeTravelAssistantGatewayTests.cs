@@ -42,9 +42,21 @@ public sealed class ClaudeTravelAssistantGatewayTests
         Assert.Contains("server-side-fallback-2026-07-01", handler.BetaHeader);
         Assert.DoesNotContain("structured-outputs", handler.BetaHeader);
         var faqValues = root.GetProperty("output_config").GetProperty("format").GetProperty("schema")
-            .GetProperty("properties").GetProperty("faqTopic").GetProperty("enum").EnumerateArray()
-            .Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()).ToArray();
+            .GetProperty("properties").GetProperty("faqTopic").GetProperty("anyOf")[0].GetProperty("enum").EnumerateArray()
+            .Select(value => value.GetString()).ToArray();
         Assert.Equal(new[] { "como_reservar", "metodos_pago", "retencion_asientos", "descargar_pasaje", "cuenta_requerida", "documentos_abordar" }, faqValues);
+    }
+
+    [Fact]
+    public async Task HaikuOmitsServerSideFallbacks()
+    {
+        var handler = new StubHandler(Response("{}"));
+        await CreateGateway(handler, "claude-haiku-5-5").InterpretAsync("viajar a Huanta", Today, Cities);
+
+        using var request = JsonDocument.Parse(handler.RequestBody!);
+        Assert.Equal("claude-haiku-5-5", request.RootElement.GetProperty("model").GetString());
+        Assert.False(request.RootElement.TryGetProperty("fallbacks", out _));
+        Assert.DoesNotContain("server-side-fallback-2026-07-01", handler.BetaHeader);
     }
 
     [Fact]
@@ -99,9 +111,9 @@ public sealed class ClaudeTravelAssistantGatewayTests
         await Assert.ThrowsAsync<TravelAssistantUnavailableException>(() => gateway.InterpretAsync("viajar", Today, Cities));
     }
 
-    private static ClaudeTravelAssistantGateway CreateGateway(StubHandler handler)
+    private static ClaudeTravelAssistantGateway CreateGateway(StubHandler handler, string? model = null)
     {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ANTHROPIC_API_KEY"] = "unit-test-key" }).Build();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ANTHROPIC_API_KEY"] = "unit-test-key", ["ASSISTANT_MODEL"] = model }).Build();
         return new ClaudeTravelAssistantGateway(new HttpClient(handler), config);
     }
 
