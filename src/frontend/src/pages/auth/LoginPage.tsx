@@ -74,7 +74,7 @@ export function LoginPage({ staff = false }: { staff?: boolean }) {
           {staff ? <SubmitButton state={state}>Entrar al portal</SubmitButton> : <button type="submit" disabled={state === 'loading'} aria-busy={state === 'loading'} className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-button bg-primary-600 px-5 py-3 font-display text-[15px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_8px_20px_-8px_rgba(14,107,92,.9)] transition-colors hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 disabled:cursor-progress disabled:opacity-80">{state === 'loading' ? <span className="animate-spin">◌</span> : null}<span>{state === 'loading' ? 'Verificando…' : state === 'done' ? 'Sesión iniciada' : 'Iniciar sesión'}</span>{state === 'idle' ? <ArrowRight aria-hidden="true" size={18} /> : null}</button>}
         </form>
         {!staff ? <div className="mt-5 border-t border-white/10 pt-4 text-center text-[13px] text-white/65">
-          <p>¿No tienes cuenta? <Link className="font-semibold text-accent-500 hover:underline" to="/pasajero/registro">Regístrate gratis</Link></p>
+          <p>¿No tienes cuenta? <Link className="font-semibold text-accent-500 hover:underline" to="/pasajero/registro" state={{ returnTo: requestedReturnTo }}>Regístrate gratis</Link></p>
           <p className="mt-2 text-white/55">¿Trabajas en una agencia? <Link className="font-semibold text-white hover:underline" to="/personal/login">Portal de agencias</Link></p>
         </div> : <p className="mt-5 text-center text-sm text-white/65"><Link to="/pasajero" className="underline-offset-4 hover:underline">Volver a buscar viajes</Link></p>}
       </AuthCard>
