@@ -1,0 +1,93 @@
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    name: Playwright journeys
+    runs-on: ubuntu-latest
+    env:
+      PAYMENTS_PROVIDER: Fake
+      ASSISTANT_PROVIDER: Fake
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+
+      - name: Generate ephemeral JWT keys and seed credentials
+        shell: bash
+        run: |
+          sh scripts/generate-dev-jwt-keys.sh
+          agent_password="$(openssl rand -hex 24)"
+          {
+            echo "JWT_ISSUER=transport-platform-e2e-ci"
+            echo "JWT_KEYS_DIRECTORY=./.secrets/jwt"
+            echo "LOGIN_ATTEMPT_HMAC_KEY=$(openssl rand -hex 32)"
+            echo "IDENTITY_SEED_SUPER_ADMIN_PASSWORD=$(openssl rand -hex 24)"
+            echo "IDENTITY_SEED_AGENCY_ADMIN_PASSWORD=$(openssl rand -hex 24)"
+            echo "IDENTITY_SEED_AGENT_PASSWORD=$agent_password"
+            echo "E2E_AGENT_PASSWORD=$agent_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Start Compose stack
+        run: docker compose up --build -d
+
+      - name: Wait for API and frontend health
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            api_ok=0
+            frontend_ok=0
+            curl --fail --silent http://localhost:8080/health >/dev/null && api_ok=1 || true
+            curl --fail --silent http://localhost:3000/ >/dev/null && frontend_ok=1 || true
+            if [[ "$api_ok" == 1 && "$frontend_ok" == 1 ]]; then
+              echo "API and frontend are ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          exit 1
+
+      - name: Install E2E dependencies
+        working-directory: tests/e2e
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright suite
+        working-directory: tests/e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          E2E_TRACE: 'off'
+        run: npm test
+
+      - name: Upload E2E report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            tests/e2e/playwright-report/**
+          if-no-files-found: warn
+
+      - name: Stop Compose and remove ephemeral keys
+        if: always()
+        shell: bash
+        run: |
+          docker compose down --remove-orphans || true
+          rm -rf .secrets/jwt

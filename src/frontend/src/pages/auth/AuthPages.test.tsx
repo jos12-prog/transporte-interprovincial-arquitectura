@@ -53,6 +53,67 @@ describe('authentication forms', () => {
     expect(await screen.findByRole('heading', { name: 'Asientos del viaje' })).toBeInTheDocument();
   });
 
+  it('preserves the selected seat map through both registration and login links', async () => {
+    const password = `E2e-${Date.now()}-${Math.random().toString(36).slice(2)}!`;
+    jest.mocked(identityApi.registerPassenger).mockResolvedValue({ userId: 'new-passenger', user: { id: 'new-passenger', fullName: 'Ana Pérez', firstNames: 'Ana', lastNames: 'Pérez', email: 'new-passenger@example.test', role: 'passenger', documentType: 'Dni', documentNumber: '12345678', phoneNumber: '999111222' } });
+    jest.mocked(identityApi.login).mockResolvedValue({ accessToken: 'token', expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'new-passenger', role: 'passenger' } });
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/login', state: { from: { pathname: '/pasajero/viajes/trip-1/asientos', search: '?source=results' } } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/pasajero/login" element={<LoginPage />} /><Route path="/pasajero/registro" element={<RegisterPage />} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Asientos del viaje</h1>} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /></Routes></AuthProvider></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Regístrate gratis' }));
+    fireEvent.change(await screen.findByLabelText('Nombres'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Pérez' } });
+    fireEvent.change(screen.getByLabelText('Número'), { target: { value: '12345678' } });
+    fireEvent.change(screen.getByLabelText('Celular (+51)'), { target: { value: '999111222' } });
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'new-passenger@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+    fireEvent.click(screen.getByLabelText(/Acepto los términos/));
+    fireEvent.click(screen.getByRole('button', { name: /Crear cuenta/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Correo o DNI'), { target: { value: 'new-passenger@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    expect(await screen.findByRole('heading', { name: 'Asientos del viaje' })).toBeInTheDocument();
+  });
+
+  it('preserves the passenger return route when the register page login link is used', async () => {
+    const password = `test-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    jest.mocked(identityApi.login).mockResolvedValue({
+      accessToken: 'token', expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'new-passenger', role: 'passenger' },
+    });
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/registro', state: { returnTo: '/pasajero/viajes/trip-2/asientos?origin=Ayacucho' } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/pasajero/registro" element={<RegisterPage />} /><Route path="/pasajero/login" element={<LoginPage />} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Mapa conservado</h1>} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /></Routes></AuthProvider></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Inicia sesión' }));
+    fireEvent.change(await screen.findByLabelText('Correo o DNI'), { target: { value: 'passenger@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    expect(await screen.findByRole('heading', { name: 'Mapa conservado' })).toBeInTheDocument();
+  });
+
+  it('does not carry an external return destination through registration and login', async () => {
+    const password = `E2e-${Date.now()}-${Math.random().toString(36).slice(2)}!`;
+    jest.mocked(identityApi.registerPassenger).mockResolvedValue({ userId: 'new-passenger', user: { id: 'new-passenger', fullName: 'Ana Pérez', firstNames: 'Ana', lastNames: 'Pérez', email: 'external-test@example.test', role: 'passenger', documentType: 'Dni', documentNumber: '12345679', phoneNumber: '999111223' } });
+    jest.mocked(identityApi.login).mockResolvedValue({ accessToken: 'token', expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'new-passenger', role: 'passenger' } });
+    render(<MemoryRouter initialEntries={[{ pathname: '/pasajero/login', state: { from: 'https://evil.example/steal' } }]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><Routes><Route path="/pasajero/login" element={<LoginPage />} /><Route path="/pasajero/registro" element={<RegisterPage />} /><Route path="/pasajero" element={<h1>Inicio pasajero</h1>} /><Route path="/pasajero/viajes/:tripId/asientos" element={<h1>Asientos del viaje</h1>} /></Routes></AuthProvider></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Regístrate gratis' }));
+    fireEvent.change(await screen.findByLabelText('Nombres'), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText('Apellidos'), { target: { value: 'Pérez' } });
+    fireEvent.change(screen.getByLabelText('Número'), { target: { value: '12345679' } });
+    fireEvent.change(screen.getByLabelText('Celular (+51)'), { target: { value: '999111223' } });
+    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'external-test@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+    fireEvent.click(screen.getByLabelText(/Acepto los términos/));
+    fireEvent.click(screen.getByRole('button', { name: /Crear cuenta/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Correo o DNI'), { target: { value: 'external-test@example.test' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    expect(await screen.findByRole('heading', { name: 'Inicio pasajero' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Asientos del viaje' })).not.toBeInTheDocument();
+  });
+
   it('shows the expired-session notice and returns staff only to their own role area', async () => {
     jest.mocked(identityApi.login).mockResolvedValue({
       accessToken: 'token', expiresAtUtc: '2099-11-30T13:00:00Z', user: { id: 'agent-1', role: 'agent' },
