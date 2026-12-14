@@ -12,6 +12,7 @@ URL pública: **https://rutaandina.me**
 | Pruebas E2E en navegador | 6 | Playwright **12/12** en local y workflow E2E en verde | [add-e2e-tests](../../openspec/changes/archive/2026-12-13-add-e2e-tests/) |
 | Réplicas + balanceador + k6 | 8, 13 | 3 réplicas: **2.479 req/s** y p95 **140 ms**, frente a 238 req/s y 1.282 ms con 1 réplica; 0 % de errores | [add-api-replicas](../../openspec/changes/archive/2026-12-13-add-api-replicas/) |
 | Despliegue continuo (CD) | 12 | Cada push a `main` con CI verde se despliega solo en la VM, con respaldo, verificación de salud y rollback | [add-continuous-deployment](../../openspec/changes/archive/2026-12-13-add-continuous-deployment/) |
+| Escalabilidad de BD | 9 | Con 141.400 viajes y 1,77 millones de asientos, los índices bajan la búsqueda de 19,61 a 0,36 ms y el conteo de asientos de 79,67 a 0,037 ms. Ver [escalabilidad-bd.md](escalabilidad-bd.md) | Script `scripts/db/volumen-explain.sql` |
 | Dominio propio + CDN | 10 | `rutaandina.me` con DNS y proxy de Cloudflare, HTTPS de extremo a extremo (Full strict) | Configuración de infraestructura (sin cambio de código) |
 
 Estado de las pruebas en `main` al cierre: Unit **343**, Architecture **2/2**, Integration **54/54**, Jest frontend **325** (cobertura de líneas 89,3 %), E2E **12/12**, `openspec validate --all --strict` **13/13** specs. CI, E2E y CD en verde.
