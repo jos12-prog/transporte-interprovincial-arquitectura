@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Testcontainers.Redis;
 
 namespace TransportPlatform.Integration.Tests;
 
@@ -11,6 +12,7 @@ internal sealed class IntegrationWebApplicationFactory : WebApplicationFactory<P
     private readonly string _keyDirectory;
     private readonly Dictionary<string, string?> _settings;
     private readonly Dictionary<string, string?> _previousEnvironment;
+    private readonly RedisContainer? _redis;
 
     public IntegrationWebApplicationFactory(IReadOnlyDictionary<string, string?> overrides)
     {
@@ -35,6 +37,16 @@ internal sealed class IntegrationWebApplicationFactory : WebApplicationFactory<P
         };
         foreach (var (key, value) in overrides) _settings[key] = value;
 
+        // Los límites por IP viven en Redis (add-api-replicas): sin Redis, login responde 503.
+        // Si la prueba no trae su propio Redis, se levanta uno aislado para esta instancia.
+        if (!overrides.ContainsKey("REDIS_HOST"))
+        {
+            _redis = new RedisBuilder().WithImage("redis:7").Build();
+            _redis.StartAsync().GetAwaiter().GetResult();
+            _settings["REDIS_HOST"] = _redis.Hostname;
+            _settings["REDIS_PORT"] = _redis.GetMappedPublicPort(6379).ToString();
+        }
+
         _previousEnvironment = _settings.Keys.ToDictionary(
             key => key,
             key => Environment.GetEnvironmentVariable(key, EnvironmentVariableTarget.Process));
@@ -56,5 +68,6 @@ internal sealed class IntegrationWebApplicationFactory : WebApplicationFactory<P
         foreach (var (key, value) in _previousEnvironment)
             Environment.SetEnvironmentVariable(key, value, EnvironmentVariableTarget.Process);
         if (Directory.Exists(_keyDirectory)) Directory.Delete(_keyDirectory, recursive: true);
+        _redis?.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 }

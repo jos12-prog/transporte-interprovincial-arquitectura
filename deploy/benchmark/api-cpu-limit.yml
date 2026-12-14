@@ -1,0 +1,10 @@
+# Solo para scripts/scaling-benchmark.ps1.
+# En una sola máquina todas las réplicas comparten los mismos núcleos, así que sin límite
+# 3 réplicas no rinden más que 1. Con un límite de CPU por réplica cada una se comporta
+# como un nodo independiente y la comparación 1 vs 3 mide la escalabilidad horizontal.
+services:
+  api:
+    deploy:
+      resources:
+        limits:
+          cpus: "${BENCHMARK_API_CPUS:-1}"

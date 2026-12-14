@@ -14,18 +14,16 @@ internal static class DevelopmentDatabaseMigrator
     public static async Task ApplyAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<CompaniesAgenciesDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<TransportSchedulingDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<ReservationsDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<SalesPaymentsDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<AuditNotificationsDbContext>()
-            .Database.MigrateAsync(cancellationToken);
-        await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider, cancellationToken);
+        var companiesContext = scope.ServiceProvider.GetRequiredService<CompaniesAgenciesDbContext>();
+        await PostgresAdvisoryLock.ExecuteAsync(companiesContext.Database.GetDbConnection(), async token =>
+        {
+            await companiesContext.Database.MigrateAsync(token);
+            await scope.ServiceProvider.GetRequiredService<IdentityAccessDbContext>().Database.MigrateAsync(token);
+            await scope.ServiceProvider.GetRequiredService<TransportSchedulingDbContext>().Database.MigrateAsync(token);
+            await scope.ServiceProvider.GetRequiredService<ReservationsDbContext>().Database.MigrateAsync(token);
+            await scope.ServiceProvider.GetRequiredService<SalesPaymentsDbContext>().Database.MigrateAsync(token);
+            await scope.ServiceProvider.GetRequiredService<AuditNotificationsDbContext>().Database.MigrateAsync(token);
+            await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider, token);
+        }, cancellationToken);
     }
 }

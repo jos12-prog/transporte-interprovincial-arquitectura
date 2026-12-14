@@ -17,6 +17,11 @@ export async function searchAyacuchoHuanta(page: Page, date: string) {
   await page.getByLabel('Fecha de viaje').fill(date);
   await page.getByRole('button', { name: alreadyOnResults ? 'Actualizar búsqueda' : 'Buscar pasajes' }).click();
   await expect(page.getByRole('heading', { name: /Ayacucho.*Huanta/ })).toBeVisible();
+  // Al actualizar la búsqueda, las tarjetas de la fecha anterior siguen en pantalla un momento:
+  // esperar la URL de la nueva fecha, que termine la carga y el conteo final de salidas.
+  await expect(page).toHaveURL(new RegExp(`[?&]date=${date}(&|$)`));
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText(/· \d+ salidas? disponibles?/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Resultados de viajes' })).toBeVisible();
 }
 

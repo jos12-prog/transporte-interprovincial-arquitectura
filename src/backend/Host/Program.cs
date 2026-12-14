@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using RedisRateLimiting;
+using StackExchange.Redis;
 using Microsoft.OpenApi.Models;
 using Serilog;
 using TransportPlatform.Modules.AuditNotifications.Infrastructure;
@@ -30,11 +33,21 @@ using TransportPlatform.Shared.Infrastructure;
 using TransportPlatform.Host;
 
 var builder = WebApplication.CreateBuilder(args);
+var postgresConnectionString = builder.Configuration["POSTGRES_CONNECTION_STRING"];
+if (!string.IsNullOrWhiteSpace(postgresConnectionString))
+{
+    builder.Configuration["POSTGRES_CONNECTION_STRING"] = PostgresPoolConfiguration.WithMaximumPoolSize(
+        postgresConnectionString,
+        builder.Configuration["API_DB_POOL_SIZE"]);
+}
 var trustedForwardedNetworks = builder.Configuration["FORWARDED_TRUSTED_NETWORKS"] ?? "172.29.0.0/24";
+var forwardedLimit = ForwardedHeadersConfiguration.ParseForwardLimit(builder.Configuration["FORWARDED_LIMIT"]);
+var exposeInstanceId = bool.TryParse(builder.Configuration["EXPOSE_INSTANCE_ID"], out var expose) && expose;
+var redisConnectionString = $"{builder.Configuration["REDIS_HOST"] ?? "redis"}:{builder.Configuration["REDIS_PORT"] ?? "6379"},abortConnect=false,connectTimeout=500,syncTimeout=500,asyncTimeout=500,connectRetry=0";
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = 1;
+    options.ForwardLimit = forwardedLimit;
     options.KnownNetworks.Clear();
     options.KnownProxies.Clear();
     foreach (var entry in trustedForwardedNetworks.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -56,39 +69,16 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Host.UsePlatformSerilog();
 builder.Services.AddSharedInfrastructure(builder.Configuration);
+builder.Services.TryAddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnectionString));
 builder.Services.AddIdentityAccessInfrastructure(builder.Configuration);
 builder.Services.AddAuthentication("Bearer")
     .AddScheme<AuthenticationSchemeOptions, JwtBearerHandler>("Bearer", _ => { });
 builder.Services.AddPlatformAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("login-by-ip", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 20,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
-    options.AddPolicy("mercadopago-webhook", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 30,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
-    options.AddPolicy("assistant-by-ip", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 10,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
+    options.AddPolicy("login-by-ip", httpContext => RedisRateLimitPolicies.CreatePartition(httpContext, "login-by-ip"));
+    options.AddPolicy("mercadopago-webhook", httpContext => RedisRateLimitPolicies.CreatePartition(httpContext, "mercadopago-webhook"));
+    options.AddPolicy("assistant-by-ip", httpContext => RedisRateLimitPolicies.CreatePartition(httpContext, "assistant-by-ip"));
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -177,6 +167,7 @@ if (app.Environment.IsDevelopment())
     await TransportPlatform.Host.DevelopmentDatabaseMigrator.ApplyAsync(app.Services);
 }
 app.UseForwardedHeaders();
+app.UseMiddleware<InstanceIdentificationMiddleware>(exposeInstanceId);
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages(async statusCodeContext =>
@@ -201,6 +192,7 @@ app.UseStatusCodePages(async statusCodeContext =>
     });
 });
 app.UseRouting();
+app.UseMiddleware<RedisRateLimitFailureMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<PersistedAccountAccessMiddleware>();

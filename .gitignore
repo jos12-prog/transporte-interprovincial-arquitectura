@@ -25,6 +25,7 @@ Thumbs.db
 **/coverage/
 coverage/
 artifacts/
+tests/performance/results/
 
 # JavaScript dependencies and builds
 node_modules/
