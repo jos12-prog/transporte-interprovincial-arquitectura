@@ -13,5 +13,6 @@
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageVersion Include="RedisRateLimiting.AspNetCore" Version="1.2.1" />
   </ItemGroup>
 </Project>

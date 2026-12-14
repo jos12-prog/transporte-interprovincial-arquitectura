@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="RedisRateLimiting.AspNetCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Shared\TransportPlatform.Shared.Infrastructure\TransportPlatform.Shared.Infrastructure.csproj" />    <ProjectReference Include="..\Modules\IdentityAccess\Presentation\TransportPlatform.Modules.IdentityAccess.Presentation.csproj" />

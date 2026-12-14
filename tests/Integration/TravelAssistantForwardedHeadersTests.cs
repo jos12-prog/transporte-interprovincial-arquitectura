@@ -23,13 +23,41 @@ public sealed class TravelAssistantForwardedHeadersTests
         var settings = Settings(postgres, redis, "127.0.0.1/32,::1/128");
         using var factory = new IntegrationWebApplicationFactory(settings).WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new RemoteIpAddressStartupFilter(IPAddress.Loopback))));
+        using var secondFactory = new IntegrationWebApplicationFactory(settings).WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new RemoteIpAddressStartupFilter(IPAddress.Loopback))));
         using var client = factory.CreateClient();
+        using var secondClient = secondFactory.CreateClient();
 
-        for (var i = 0; i < 10; i++) Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "198.51.100.10")).StatusCode);
-        for (var i = 0; i < 10; i++) Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "198.51.100.11")).StatusCode);
-        using var limited = await SendAsync(client, "198.51.100.10");
+        for (var i = 0; i < 10; i++)
+        {
+            var target = i % 2 == 0 ? client : secondClient;
+            Assert.Equal(HttpStatusCode.OK, (await SendAsync(target, "198.51.100.10")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await SendAsync(target, "198.51.100.11")).StatusCode);
+        }
+        using var limited = await SendAsync(secondClient, "198.51.100.10");
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.True(limited.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task RedisUnavailableForRateLimitedRequestReturnsProblemDetails503()
+    {
+        await using var postgres = new PostgreSqlBuilder().WithImage("postgres:16").Build();
+        await using var redis = new RedisBuilder().WithImage("redis:7").Build();
+        await Task.WhenAll(postgres.StartAsync(), redis.StartAsync());
+        var settings = Settings(postgres, redis, "127.0.0.1/32,::1/128");
+        using var factory = new IntegrationWebApplicationFactory(settings).WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new RemoteIpAddressStartupFilter(IPAddress.Loopback))));
+        using var client = factory.CreateClient();
+
+        await redis.StopAsync();
+        using var response = await SendAsync(client, "198.51.100.30");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(503, problem.GetProperty("status").GetInt32());
+        Assert.True(problem.TryGetProperty("traceId", out _));
     }
 
     [Fact]
@@ -46,6 +74,28 @@ public sealed class TravelAssistantForwardedHeadersTests
         for (var i = 0; i < 10; i++) Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "198.51.100.20")).StatusCode);
         using var spoofed = await SendAsync(client, "198.51.100.21");
         Assert.Equal(HttpStatusCode.TooManyRequests, spoofed.StatusCode);
+    }
+
+    [Fact]
+    public async Task InstanceHeaderIsControlledByConfiguration()
+    {
+        await using var postgres = new PostgreSqlBuilder().WithImage("postgres:16").Build();
+        await using var redis = new RedisBuilder().WithImage("redis:7").Build();
+        await Task.WhenAll(postgres.StartAsync(), redis.StartAsync());
+        var baseSettings = Settings(postgres, redis, "127.0.0.1/32,::1/128");
+        var enabledSettings = new Dictionary<string, string?>(baseSettings) { ["EXPOSE_INSTANCE_ID"] = "true" };
+        var disabledSettings = new Dictionary<string, string?>(baseSettings) { ["EXPOSE_INSTANCE_ID"] = "false" };
+        using var enabledFactory = new IntegrationWebApplicationFactory(enabledSettings);
+        using var disabledFactory = new IntegrationWebApplicationFactory(disabledSettings);
+        using var enabledClient = enabledFactory.CreateClient();
+        using var disabledClient = disabledFactory.CreateClient();
+
+        using var enabledResponse = await enabledClient.GetAsync("/swagger/index.html");
+        using var disabledResponse = await disabledClient.GetAsync("/swagger/index.html");
+
+        Assert.Equal(HttpStatusCode.OK, enabledResponse.StatusCode);
+        Assert.Equal(Environment.MachineName, enabledResponse.Headers.GetValues("X-Instance").Single());
+        Assert.False(disabledResponse.Headers.Contains("X-Instance"));
     }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string forwardedFor)
