@@ -1,0 +1,193 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      simulate_health_failure:
+        description: Simular un fallo de salud y verificar el rollback real
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rechazar despacho manual fuera de main
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            printf '%s\n' '::error::El despliegue manual solo se permite desde refs/heads/main. No se inició el despliegue.'
+            exit 1
+          fi
+
+  deploy:
+    needs: preflight
+    if: >-
+      ${{
+        needs.preflight.result == 'success' &&
+        (
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+          (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+        )
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL || 'https://rutaandina.westus2.cloudapp.azure.com' }}
+    steps:
+      - name: Checkout del SHA verificado
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Validar secretos requeridos
+        shell: bash
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for secret_name in VM_HOST VM_USER VM_SSH_KEY VM_KNOWN_HOSTS; do
+            if [[ -z "${!secret_name}" ]]; then
+              printf '::error::Falta el secret requerido %s en el environment production.\n' "$secret_name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Preparar SSH estricto
+        shell: bash
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VM_SSH_KEY" > "$HOME/.ssh/rutaandina_deploy"
+          chmod 600 "$HOME/.ssh/rutaandina_deploy"
+          printf '%s\n' "$VM_KNOWN_HOSTS" > "$HOME/.ssh/rutaandina_known_hosts"
+          chmod 600 "$HOME/.ssh/rutaandina_known_hosts"
+
+      - name: Desplegar en la VM
+        id: remote-deploy
+        shell: bash
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          SIMULATE_HEALTH_FAILURE: ${{ github.event_name == 'workflow_dispatch' && inputs.simulate_health_failure || false }}
+        run: |
+          started_at="$(date +%s)"
+          set +e
+          remote_output="$(ssh \
+            -i "$HOME/.ssh/rutaandina_deploy" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/rutaandina_known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=6 \
+            "$VM_USER@$VM_HOST" \
+            "bash -s -- '$DEPLOY_SHA' '$SIMULATE_HEALTH_FAILURE'" \
+            < scripts/deploy/deploy-vm.sh 2>&1)"
+          ssh_status=$?
+          set -e
+          ended_at="$(date +%s)"
+          duration=$((ended_at - started_at))
+
+          marker() {
+            local key="$1"
+            awk -F= -v key="$key" '$1 == key { sub(/^[^=]*=/, ""); value=$0 } END { print value }' <<< "$remote_output"
+          }
+
+          result="$(marker DEPLOY_RESULT)"
+          deployed_sha="$(marker DEPLOY_SHA)"
+          healthy_replicas="$(marker DEPLOY_HEALTHY_REPLICAS)"
+          case "$result" in
+            deployed|simulated_rollback|deployment_failed|restart_policy_failed|health_check_failed) ;;
+            *) result='' ;;
+          esac
+          [[ "$deployed_sha" =~ ^[0-9a-fA-F]{40}$ ]] || deployed_sha=''
+          [[ "$healthy_replicas" =~ ^[0-9]+$ ]] || healthy_replicas=''
+          {
+            printf 'result=%s\n' "$result"
+            printf 'sha=%s\n' "$deployed_sha"
+            printf 'healthy_replicas=%s\n' "$healthy_replicas"
+            printf 'duration=%s\n' "$duration"
+            printf 'ssh_status=%s\n' "$ssh_status"
+          } >> "$GITHUB_OUTPUT"
+
+          # La salida remota (git, build y estado de Compose) no contiene secretos: el script nunca
+          # imprime .env ni variables de entorno. Se agrupa para poder diagnosticar un fallo.
+          printf '::group::Salida del despliegue remoto\n'
+          printf '%s\n' "$remote_output"
+          printf '::endgroup::\n'
+          if [[ "$ssh_status" -ne 0 ]]; then
+            printf 'El despliegue remoto terminó con código %s (resultado: %s).\n' "$ssh_status" "${result:-sin marcador}"
+            exit "$ssh_status"
+          fi
+
+      - name: Smoke test público
+        id: smoke
+        if: steps.remote-deploy.outcome == 'success' && steps.remote-deploy.outputs.result == 'deployed'
+        shell: bash
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://rutaandina.westus2.cloudapp.azure.com' }}
+        run: |
+          search_date="$(TZ=Etc/GMT+5 date -d 'tomorrow' '+%F')"
+          search_url="$PUBLIC_URL/api/v1/trips/search?origin=Ayacucho&destination=Huanta&date=$search_date"
+          smoke_ok=false
+          for attempt in {1..10}; do
+            root_status="$(curl -sS --max-time 10 -o "$RUNNER_TEMP/cd-root-response" -w '%{http_code}' "$PUBLIC_URL/" || true)"
+            search_status="$(curl -sS --max-time 10 -o "$RUNNER_TEMP/cd-search-response.json" -w '%{http_code}' "$search_url" || true)"
+            if [[ "$root_status" == '200' && "$search_status" == '200' ]] && jq -e 'type == "array"' "$RUNNER_TEMP/cd-search-response.json" >/dev/null 2>&1; then
+              smoke_ok=true
+              break
+            fi
+            if [[ "$attempt" -lt 10 ]]; then sleep 6; fi
+          done
+          printf 'passed=%s\n' "$smoke_ok" >> "$GITHUB_OUTPUT"
+          if [[ "$smoke_ok" != 'true' ]]; then
+            printf '%s\n' 'El smoke público no obtuvo HTTP 200 y un arreglo JSON tras diez intentos.'
+            exit 1
+          fi
+
+      - name: Publicar resumen
+        if: always()
+        shell: bash
+        env:
+          RESULT: ${{ steps.remote-deploy.outputs.result }}
+          DEPLOYED_SHA: ${{ steps.remote-deploy.outputs.sha }}
+          HEALTHY_REPLICAS: ${{ steps.remote-deploy.outputs.healthy_replicas }}
+          DURATION: ${{ steps.remote-deploy.outputs.duration }}
+          SMOKE_PASSED: ${{ steps.smoke.outputs.passed }}
+        run: |
+          if [[ "$RESULT" == 'simulated_rollback' ]]; then
+            result_text='fallo simulado, rollback ejecutado'
+          elif [[ "$RESULT" == 'deployed' ]]; then
+            result_text='despliegue completado'
+          else
+            result_text="${RESULT:-despliegue fallido antes de obtener resultado}"
+          fi
+          smoke_text="${SMOKE_PASSED:-no ejecutado}"
+          {
+            printf '## Resultado de CD\n\n'
+            printf '| Resultado | SHA | Réplicas saludables | Smoke público | Duración (s) |\n'
+            printf '|---|---|---:|---|---:|\n'
+            printf '| %s | `%s` | %s | %s | %s |\n' "$result_text" "${DEPLOYED_SHA:-no disponible}" "${HEALTHY_REPLICAS:-no disponible}" "$smoke_text" "${DURATION:-no disponible}"
+          } >> "$GITHUB_STEP_SUMMARY"
