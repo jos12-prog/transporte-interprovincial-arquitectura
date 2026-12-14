@@ -52,11 +52,11 @@ Los objetivos vienen de los escenarios del Sprint 1. Donde la referencia del cur
 | **EQ-08** HIT de caché (200 VUs) | ≥ 80 % | **99,86 %** (149.302 de 149.502) | ✅ Cumple | [14a](capturas/14a-k6-umbrales-redis-activado.png), [bd-y-cache.md](bd-y-cache.md) |
 | **EQ-04** búsqueda con Redis detenido, 200 VUs | Sigue respondiendo | p95 **157,57 ms**, **0 %** de errores, 100 % MISS (va a PostgreSQL) | ✅ Cumple | [15a](capturas/15a-k6-umbrales-redis-desactivado.png), [JSON](search-load-redis-disabled-2026-11-26.json), [HTML](k6-busqueda-redis-desactivado.html) |
 | **EQ-04** Redis detenido, rampa hasta 2.000 VUs | Sin umbral | 230.050 solicitudes, **1.586 req/s**, p95 **1,28 s**, **0 %** de errores | ⚠️ Sin errores, pero p95 > 500 ms | [15b](capturas/15b-k6-resultados-redis-desactivado.png) |
-| **EQ-04** disponibilidad mensual 99,5 % | 99,5 % | No medible en local | ⏳ Requiere despliegue (Sprint 3) | — |
+| **EQ-04** disponibilidad mensual 99,5 % | 99,5 % | Desplegado desde el 30/11 con reinicio automático de contenedores, 3 réplicas y rollback automático en el CD; sin monitoreo externo de uptime | ⏳ Parcial: falta medir con un monitor externo | [despliegue-produccion.md](../02-arquitectura-software/despliegue-produccion.md) |
 | **EQ-02** mismo asiento, 50 VUs simultáneos | Máx. 1 reserva activa | **1** HTTP 200 y **49** HTTP 409; 0 respuestas inesperadas; 51/51 checks. Venta en ventanilla (2026-11-28): dos ventas paralelas del mismo asiento → una sola confirmada; asiento retenido o vendido → 409 (Integration 20/20) | ✅ Cumple | [concurrencia-eq02.md](concurrencia-eq02.md), [JSON](concurrencia-eq02-summary.json) |
 | **EQ-03** aislamiento entre empresas y agencias | 100 % rechazados | 100 % de los casos probados rechazados; en ventanilla (2026-11-28): sin token → 401, `super_admin` o agencia ajena → 403, venta o PDF de otro agente → 404 | ✅ Cumple en los casos probados | `CounterSalesApiAuthorizationTests` ([16](capturas/16-integration-counter-sales.png), [17](capturas/17-jest-api-counter-sales.png)), `AgencyAdminCanScheduleWithFareAndCancelWhileAgentIsForbidden`, `SaveRouteRejectsUnauthorizedAgencyScope`, `CatalogQueriesValidateScopeBeforeReturningCompanyAndAgencyData`; [03b](capturas/03b-pruebas-backend.png) |
 | **EQ-05** hold de 10 min y liberación automática | 10 min; ≤ 30 s | Hold de **10 min**; el worker revisa cada **10 s**; liberación verificada, también con dos workers a la vez | ✅ Cumple | `ReservationCreatesHeldSeatsAndExpiresTenMinutesAfterCreation`, `ExpirationWorkerReleasesExpiredSeat`, `ConcurrentExpirationWorkersExpireAndReleaseEachHoldOnce` |
-| **EQ-09** duplicar instancias del backend | Mantener EQ-01 | La rampa a 2.000 VUs corrió con **1 instancia** | ⏳ Parcial: falta comparar 1 vs 2 réplicas | Sprint 3 |
+| **EQ-09** duplicar instancias del backend | Mantener EQ-01 | 200 VUs, 60 s, 1 CPU por réplica (13/12): **1 réplica** 237,71 req/s y p95 1.281,95 ms; **3 réplicas** 2.479,47 req/s y p95 **140,11 ms**; 0 % de errores en ambos; reparto 33,7 / 33,7 / 32,2 % | ✅ Cumple | [entrega-final.md](entrega-final.md#3-escalabilidad-horizontal-réplicas-balanceador-y-k6) |
 | **Fiabilidad / funcionalidad** Postman | 100 % aprobados | **70/70** solicitudes, **104/104** aserciones, 0 fallas (2026-11-28); medición anterior 58/92 | ✅ Cumple | [18](capturas/18-newman-counter-sales.png), [JSON](postman-counter-sales.json), [01](capturas/01-newman.png) |
 | **Seguridad básica** casos de error | Respuesta esperada | 401 sin sesión y con login incorrecto, 409 por vehículo ocupado y 429 tras superar el límite de intentos por IP | ✅ Cumple | [01](capturas/01-newman.png) |
 | **Mantenibilidad** cobertura del backend | ≥ 80 % líneas | **81,3 %** líneas (5.021/6.169), **69,6 %** ramas, medido el 26/11 con 85 unitarias, 2 de arquitectura y 17 de integración. Al 2026-11-28 pasan 121 unitarias, 2 de arquitectura e Integration 20/20 de ventanilla; el CI publica el reporte de cobertura actualizado como artefacto `backend-coverage` | ✅ Líneas; ramas por debajo | [03](capturas/03-cobertura-backend.png), [03b](capturas/03b-pruebas-backend.png) |
@@ -81,11 +81,12 @@ La corrección guarda la generación en memoria 2 s, y la API vuelve a hacer una
 
 Además, el circuit breaker evitó errores: aun con la caché desactivada, el tramo de 200 VUs terminó con 0 % de fallos.
 
-## 6. Pendiente para el Sprint 3
+## 6. Pendiente
 
-- **EQ-09:** repetir la rampa con 1 y 2 réplicas de la API detrás de un balanceador y comparar.
-- **EQ-04:** medir la disponibilidad real con el sistema desplegado.
-- **EQ-06, EQ-07 y EQ-10:** implementar pagos con Mercado Pago, notificaciones por WhatsApp con RabbitMQ y auditoría, y validarlos.
+- **EQ-09:** resuelto el 13/12 (1 frente a 3 réplicas, ver la tabla de resultados).
+- **EQ-06 y EQ-07:** implementados en el Sprint 3 (Mercado Pago y WhatsApp con Outbox y RabbitMQ); ver [README.md](README.md#add-online-payment).
+- **EQ-04:** medir la disponibilidad real con un monitor externo.
+- **EQ-10:** auditoría.
 - **Cobertura de ramas** (69,6 % en backend y 64 % en frontend): subirla en los módulos de administración.
 
 ## 7. Cómo reproducir

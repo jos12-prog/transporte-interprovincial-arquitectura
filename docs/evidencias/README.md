@@ -1,4 +1,6 @@
-# Evidencias de entrega — Sprints 2 y 3
+# Evidencias de entrega — Sprints 2 y 3 y entrega final
+
+> **Entrega final (13–14/12/2026):** asistente de viaje con IA, E2E con Playwright, 3 réplicas con balanceador y k6, despliegue continuo y dominio propio con CDN están en [**entrega-final.md**](entrega-final.md). URL pública: **https://rutaandina.me**.
 
 Índice que relaciona las 8 actividades y los 5 entregables del Sprint 2 con los documentos, pruebas y resultados del repositorio. Las cifras de la columna "Resultado" se midieron el **2026-11-26**, salvo donde se indica otra fecha. El resumen de atributos de calidad (objetivo frente a lo obtenido) está en [**atributos-calidad.md**](atributos-calidad.md).
 
@@ -236,7 +238,7 @@ Notificación WhatsApp al confirmarse una compra online: MI04 genera un resumen 
 
 ## Despliegue en producción (Sprint 3)
 
-- URL pública: **https://rutaandina.westus2.cloudapp.azure.com** (HTTPS con Let's Encrypt mediante Caddy).
+- URL pública: **https://rutaandina.westus2.cloudapp.azure.com** (HTTPS con Let's Encrypt mediante Caddy). Desde el 14/12/2026 la URL principal es **https://rutaandina.me**, con Cloudflare (ver [entrega-final.md](entrega-final.md#5-dominio-propio-y-cdn-cloudflare)).
 - Proveedor: Microsoft Azure (Azure for Students), una VM Ubuntu 24.04 con el mismo `docker-compose.yml` de desarrollo y CI: `frontend`, `api`, `postgres`, `redis` y `rabbitmq`, más Caddy como proxy inverso.
 - Documentación técnica (proveedor, componentes, diagrama, configuración sin secretos y procedimiento): [despliegue-produccion.md](../02-arquitectura-software/despliegue-produccion.md).
 - Webhook de Mercado Pago configurado en modo prueba hacia `https://rutaandina.westus2.cloudapp.azure.com/api/v1/payments/mercadopago/webhook` (evento Order, firma HMAC verificada).
