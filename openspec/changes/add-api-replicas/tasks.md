@@ -33,7 +33,7 @@
 
 - [x] 5.1 Configurar el job API de `.github/workflows/ci.yml` con `API_REPLICAS=3`; verificar que el workflow aplica el valor al Compose del job.
 - [x] 5.2 Reemplazar cada reinicio API usado para limpiar rate limits por borrado exclusivo de claves Redis `ratelimit:*`, conservar la espera de `/health` y no borrar claves de caché u otros datos; revisar todos los pasos Restart API before.
-- [ ] 5.3 Revisar `.github/workflows/e2e.yml` y cambiarlo solo si la topología nueva afecta sus URLs o healthchecks; validar sintaxis YAML de ambos workflows y ejecutar CI en GitHub para confirmar los jobs existentes.
+- [x] 5.3 Revisar `.github/workflows/e2e.yml` y cambiarlo solo si la topología nueva afecta sus URLs o healthchecks; validar sintaxis YAML de ambos workflows y ejecutar CI en GitHub para confirmar los jobs existentes.
 
 ## 6. Carga k6 y benchmark 1 vs 3 réplicas
 
@@ -43,4 +43,4 @@
 
 ## 7. Verificación integral del usuario
 
-- [ ] 7.1 Tras las verificaciones por grupo, ejecutar y registrar build, Unit, Architecture, Integration completa, Jest API, Newman, `openspec validate --all --strict`, carga k6 y E2E con tres réplicas; no marcar esta tarea hasta recibir resultados exitosos del usuario para los comandos que requieren Docker o CI.
+- [x] 7.1 Tras las verificaciones por grupo, ejecutar y registrar build, Unit, Architecture, Integration completa, Jest API, Newman, `openspec validate --all --strict`, carga k6 y E2E con tres réplicas; no marcar esta tarea hasta recibir resultados exitosos del usuario para los comandos que requieren Docker o CI.
