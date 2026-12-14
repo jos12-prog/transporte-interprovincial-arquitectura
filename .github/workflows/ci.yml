@@ -156,7 +156,7 @@ jobs:
         run: npm run test -- --coverage --coverageDirectory=coverage/platform --runInBand --testPathIgnorePatterns="identity-access.test.ts|staff-accounts.test.ts"
 
       - name: Clear shared rate-limit keys before staff account contract
-        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
+        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "rl:*{ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
 
       - name: Wait for API before staff account contract
         shell: bash
@@ -177,7 +177,7 @@ jobs:
         run: npm run test -- --coverage --coverageDirectory=coverage/staff-accounts --runInBand src/staff-accounts.test.ts
 
       - name: Clear shared rate-limit keys before login rate-limit suite
-        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
+        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "rl:*{ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
 
       - name: Wait for API after rate-limit cleanup
         shell: bash
@@ -198,7 +198,7 @@ jobs:
         run: npm run test -- --coverage --coverageDirectory=coverage/identity --runInBand src/identity-access.test.ts
 
       - name: Clear shared rate-limit keys before Postman login limit checks
-        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
+        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "rl:*{ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
 
       - name: Wait for API before Newman
         shell: bash
@@ -227,7 +227,7 @@ jobs:
 
       # Newman ends by exhausting the per-IP login limit (step 23 expects 429); k6 logs in during setup.
       - name: Clear shared rate-limit keys before k6
-        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
+        run: docker compose exec -T redis sh -c 'redis-cli --scan --pattern "rl:*{ratelimit:*" | while IFS= read -r key; do redis-cli DEL "$key"; done'
 
       - name: Wait for API before k6
         shell: bash
