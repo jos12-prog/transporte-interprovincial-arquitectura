@@ -19,10 +19,10 @@
 
 ## 4. Verificación de despliegue por el usuario
 
-- [ ] 4.1 El usuario crea la llave Ed25519 dedicada, instala la clave pública en `authorized_keys`, verifica la huella de `ssh-keyscan` y configura `VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_KNOWN_HOSTS` y opcionalmente `vars.PUBLIC_URL` en `production`; ejecutar `workflow_dispatch` desde `main` con simulación desactivada y confirmar backup, SHA, salud local, réplica esperada y smoke público.
-- [ ] 4.2 El usuario confirma que un push a `main` con CI verde dispara CD con el mismo SHA, que CI fallido o pull request no despliegan y que E2E continúa en paralelo sin bloquear. Registrar el resultado real del workflow.
-- [ ] 4.3 El usuario despacha desde `main` con `simulate_health_failure=true` y confirma que el job falla con "fallo simulado, rollback ejecutado", vuelve al SHA anterior, las réplicas quedan saludables y el respaldo se conserva; confirmar que no se eliminan volúmenes ni se revierten migraciones automáticamente.
+- [x] 4.1 El usuario crea la llave Ed25519 dedicada, instala la clave pública en `authorized_keys`, verifica la huella de `ssh-keyscan` y configura `VM_HOST`, `VM_USER`, `VM_SSH_KEY`, `VM_KNOWN_HOSTS` y opcionalmente `vars.PUBLIC_URL` en `production`; ejecutar `workflow_dispatch` desde `main` con simulación desactivada y confirmar backup, SHA, salud local, réplica esperada y smoke público.
+- [x] 4.2 El usuario confirma que un push a `main` con CI verde dispara CD con el mismo SHA, que CI fallido o pull request no despliegan y que E2E continúa en paralelo sin bloquear. Registrar el resultado real del workflow.
+- [x] 4.3 El usuario despacha desde `main` con `simulate_health_failure=true` y confirma que el job falla con "fallo simulado, rollback ejecutado", vuelve al SHA anterior, las réplicas quedan saludables y el respaldo se conserva; confirmar que no se eliminan volúmenes ni se revierten migraciones automáticamente.
 
 ## 5. Cierre
 
-- [ ] 5.1 Con las verificaciones del usuario aprobadas, ejecutar `openspec validate --all --strict` y confirmar el resumen de CI/CD y las evidencias operativas disponibles; no marcar sin los resultados reales de 4.1–4.3.
+- [x] 5.1 Con las verificaciones del usuario aprobadas, ejecutar `openspec validate --all --strict` y confirmar el resumen de CI/CD y las evidencias operativas disponibles; no marcar sin los resultados reales de 4.1–4.3.
