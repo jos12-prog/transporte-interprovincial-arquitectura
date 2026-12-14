@@ -46,11 +46,20 @@ describe('public trip-search API', () => {
       availableSeats: expect.any(Number),
     }));
 
-    const repeatedResponse = await fetch(url);
+    // Con varias réplicas, cada una guarda en memoria la generación de caché hasta 2 s
+    // (RedisTripSearchCache.LocalGenerationTtl). Justo después de una invalidación, la
+    // siguiente petición puede caer en otra réplica con otra generación y dar MISS:
+    // se reintenta hasta que la caché compartida en Redis responda HIT.
+    let repeatedResponse = await fetch(url);
+    for (let attempt = 0; attempt < 10 && repeatedResponse.headers.get('x-cache') !== 'HIT'; attempt += 1) {
+      await repeatedResponse.arrayBuffer();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      repeatedResponse = await fetch(url);
+    }
     expect(repeatedResponse.status).toBe(200);
     expect(repeatedResponse.headers.get('x-cache')).toBe('HIT');
     expect(await repeatedResponse.json()).toEqual(firstResults);
-  });
+  }, 15_000);
 
   it('returns a ProblemDetails validation response for an invalid service date', async () => {
     const query = new URLSearchParams({ origin: 'Ayacucho', destination: 'Lima', date: 'not-a-date' });
