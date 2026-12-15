@@ -252,4 +252,4 @@ Notificación WhatsApp al confirmarse una compra online: MI04 genera un resumen 
 | 02 | URL pública con conexión segura (HTTPS) y su certificado | [sprint3-02-https.png](capturas/sprint3-02-https.png), [sprint3-02b-https-certificado.png](capturas/sprint3-02b-https-certificado.png) |
 | 03 | Compra online aprobada con Mercado Pago (tarjeta de prueba APRO, S/ 80.00, 2 asientos) y pasajes con QR | [sprint3-03-compra-aprobada.png](capturas/sprint3-03-compra-aprobada.png), [sprint3-03b-pasajes-pdf.png](capturas/sprint3-03b-pasajes-pdf.png) |
 | 04 | Mis viajes con la compra confirmada | [sprint3-04-mis-viajes.png](capturas/sprint3-04-mis-viajes.png) |
-| 05 | Mensaje de WhatsApp `pasaje_confirmado` | Pendiente: la plantilla sigue en revisión de Meta. |
+| 05 | Mensaje de WhatsApp `pasaje_confirmado` | Plantilla aprobada por Meta el 01/12; el mensaje se muestra en el video de la entrega final. |

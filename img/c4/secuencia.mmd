@@ -1,0 +1,36 @@
+sequenceDiagram
+  autonumber
+  actor P as Pasajero
+  participant SPA as SPA React
+  participant API as api (réplica)
+  participant RES as Reservations<br/>CreateReservationHold
+  participant PAY as SalesPayments<br/>StartOnlinePayment
+  participant MP as Mercado Pago
+  participant CO as OnlinePaymentApproval<br/>Coordinator
+  participant DB as PostgreSQL
+  participant OB as OutboxDispatchWorker
+  participant MQ as RabbitMQ
+  participant NT as AuditNotifications<br/>Consumer
+  participant WA as WhatsApp Cloud API
+  P->>SPA: Elige viaje y asientos
+  SPA->>API: POST hold (JWT Bearer)
+  API->>RES: ExecuteAsync
+  RES->>DB: SELECT trip_seats ... FOR UPDATE
+  RES->>DB: Reservation Held (10 min) + TripSeat Held
+  API-->>SPA: 201 reserva retenida
+  P->>SPA: Datos de pasajeros y tarjeta (Card Payment Brick)
+  SPA->>API: POST pago (token, clientRequestId)
+  API->>PAY: ExecuteAsync (idempotente por clientRequestId)
+  PAY->>DB: Payment Pending
+  PAY->>MP: CreateChargeAsync (X-Idempotency-Key)
+  MP-->>PAY: Order approved
+  PAY->>CO: CompleteApprovedPaymentAsync
+  CO->>DB: Una transacción: Confirm reserva y asientos,<br/>Sale + Tickets + OutboxMessage
+  API-->>SPA: 200 pago aprobado, códigos de pasaje
+  MP--)API: Webhook firmado HMAC (reconciliación idempotente)
+  OB->>DB: FOR UPDATE SKIP LOCKED (lote de 20)
+  OB->>MQ: Publica OnlineSaleConfirmed (transport.events)
+  MQ->>NT: Entrega mensaje
+  NT->>WA: Plantilla pasaje_confirmado
+  WA--)P: Mensaje de WhatsApp
+  Note over MQ,WA: Fallo transitorio: cola de reintento, y si se agotan, cola de mensajes muertos

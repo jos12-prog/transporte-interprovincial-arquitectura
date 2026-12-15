@@ -44,7 +44,7 @@ La plataforma deberá permitir la operación de múltiples empresas y agencias m
 | **RF16** | El sistema debe permitir gestionar la reprogramación de una reserva o pasaje cuando las condiciones del servicio lo permitan. |
 | **RF17** | El sistema debe registrar el historial de cancelaciones y reprogramaciones realizadas sobre una reserva o pasaje. |
 
-Los estados de pago son `PENDING`, `APPROVED`, `REJECTED`, `ERROR` y `REFUNDED`. Los estados de pasaje son `ISSUED`, `USED` y `VOIDED`.
+Los estados de pago son `PENDING`, `APPROVED`, `REJECTED`, `ERROR` y `REFUNDED`. Los estados de pasaje son `ISSUED`, `USED` y `VOIDED`; la versión entregada implementa `ISSUED` (abordaje y anulación quedan fuera del alcance).
 
 ### 2.4 Pagos
 
@@ -124,7 +124,7 @@ Un usuario no deberá acceder a información de empresas o agencias que no esté
 
 La plataforma deberá permitir almacenar información de múltiples empresas y agencias en una misma solución, manteniendo separación lógica entre sus operaciones.
 
-El Administrador de Agencia podrá gestionar una o varias agencias autorizadas pertenecientes a una sola empresa. El token contendrá `sub`, `role`, `company_id` y `agency_ids[]`; la agencia activa se enviará en `X-Agency-Id` y el backend la validará en cada caso de uso.
+El Administrador de Agencia podrá gestionar una o varias agencias autorizadas pertenecientes a una sola empresa. El token contendrá `sub`, `role`, `company_id` y `agency_ids[]`; la agencia sobre la que opera va en la ruta (`/api/v1/admin/agencies/{agencyId}/…`) y el backend comprueba que esté en `agency_ids[]` y pertenezca a su empresa antes de ejecutar el caso de uso.
 
 El Agente/Vendedor solo podrá realizar operaciones dentro de la agencia a la que se encuentre asociado.
 

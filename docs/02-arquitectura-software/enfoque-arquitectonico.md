@@ -15,17 +15,17 @@ La solución utiliza **Clean Architecture** dentro del monolito modular. Su obje
 
 ## 3. Diagrama del enfoque
 
-![Clean Architecture aplicada al monolito modular](../../img/enfoque-arquitectonico.svg)
+![Clean Architecture aplicada al monolito modular](../../img/c4/capas.png)
 
-**Figura 3.** Organización interna de Clean Architecture y dirección de dependencias.
+**Figura 3.** Clean Architecture en los módulos Reservations y SalesPayments: Presentation y Application dependen hacia el dominio, e Infrastructure implementa los contratos de Application. Fuente Mermaid: [`img/c4/capas.mmd`](../../img/c4/capas.mmd).
 
 ## 4. Aplicación al proyecto
 
 - **Reservas:** el dominio define las reglas de disponibilidad por `TripSeat`, estados (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`) y concurrencia; la aplicación coordina los casos de uso y `IReservationRepository` accede a PostgreSQL. *(DA02, DA03, DA07, DA08)*
-- **Seguridad:** la aplicación valida rol, `company_id` y agencia activa elegida mediante `X-Agency-Id`, contrastándola con `agency_ids[]`. *(DA04, DA06)*
+- **Seguridad:** la aplicación valida rol, `company_id` y agencia indicada en la ruta (`{agencyId}`), contrastándola con `agency_ids[]`. *(DA04, DA06)*
 - **Pagos:** `IPaymentGateway` (Aplicación) es implementada por `MercadoPagoPaymentAdapter` (Infraestructura). *(DA09, DA11)*
 - **Notificaciones:** `INotificationGateway` (Aplicación) es implementada por `WhatsAppNotificationAdapter` (Infraestructura); Outbox y RabbitMQ evitan bloquear la operación principal. *(DA10, DA12)*
-- **Alta demanda:** Redis atiende consultas frecuentes de rutas, horarios y servicios, reduciendo la carga sobre PostgreSQL. RabbitMQ procesa alertas preventivas y tareas secundarias de forma asíncrona. *(DA06, DA10, DA11)*
+- **Alta demanda:** Redis atiende consultas frecuentes de rutas, horarios y servicios, reduciendo la carga sobre PostgreSQL. RabbitMQ procesa las notificaciones de WhatsApp de forma asíncrona. *(DA06, DA10, DA11)*
 
 ## 5. Regla de dependencias
 
@@ -35,5 +35,5 @@ La solución utiliza **Clean Architecture** dentro del monolito modular. Su obje
 4. La infraestructura implementa los contratos definidos en Aplicación y Dominio mediante inyección de dependencias.
 5. Redis y RabbitMQ no contienen ni aplican reglas críticas del negocio.
 6. Los módulos permanecen dentro del mismo backend y no se consideran microservicios independientes.
-7. El aislamiento entre empresas y agencias se aplica mediante validación del caso de uso y filtros globales de persistencia.
+7. El aislamiento entre empresas y agencias se aplica mediante la política de autorización por agencia y el filtrado explícito por `company_id`/`agency_id` en cada consulta.
 8. Toda integración externa y persistencia se accede mediante interfaz en Aplicación e implementación en Infraestructura.

@@ -8,9 +8,9 @@ La solución permitirá atender a los cuatro actores del sistema — pasajero, a
 
 ### Figura 1. Arquitectura inicial de la solución
 
-![Arquitectura inicial del sistema](../../img/arquitectura-inicial.svg)
+![Arquitectura de la solución desplegada](../../img/c4/contenedores.png)
 
-**Figura 1.** Arquitectura inicial de la Plataforma Integrada de Reservas y Gestión de Transporte Interprovincial.
+**Figura 1.** Arquitectura de RutaAndina tal como quedó desplegada (diciembre de 2026). La arquitectura inicial del Sprint 1 se mantuvo en lo esencial; se agregaron Cloudflare, Caddy y el gateway nginx con 3 réplicas. Detalle en el [Nivel 2 del modelo C4](../04-modelo-c4/Nivel2-DiagramadeContenedores.md).
 
 ---
 
@@ -32,9 +32,9 @@ La solución permitirá atender a los cuatro actores del sistema — pasajero, a
 
 ### Capa de acceso
 
-- **API REST** sobre HTTPS con terminación TLS 1.3 en Nginx.
+- **API REST** sobre HTTPS: TLS en Cloudflare y en Caddy (Let's Encrypt); dentro de la VM, nginx reparte entre las réplicas.
 - **Autenticación** mediante JWT con claims `sub`, `role`, `company_id` y `agency_ids[]`.
-- **Autorización** basada en rol y ámbito organizacional; el cliente envía la agencia activa en `X-Agency-Id` y el caso de uso valida que esté autorizada para la empresa.
+- **Autorización** basada en rol y ámbito organizacional; la agencia va en la ruta (`{agencyId}`) y `AgencyScopeAuthorizationHandler` valida que esté en `agency_ids[]` y pertenezca a la empresa del usuario.
 
 ### Monolito modular
 
@@ -74,7 +74,7 @@ Pasajero (web responsive)
    ↓
 Aplicación Web (React)
    ↓
-API REST / HTTPS (Nginx)
+API REST / HTTPS (Cloudflare → Caddy → nginx)
    ↓
 Autenticación y autorización (JWT + Claims)
    ↓

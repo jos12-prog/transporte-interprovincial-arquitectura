@@ -78,7 +78,7 @@ No puede consultar ni modificar información de otras agencias o empresas.
 
 No puede acceder, consultar ni modificar información perteneciente a otra empresa.
 
-Para cada operación el administrador selecciona una agencia autorizada de su empresa. El cliente envía esa agencia en el encabezado `X-Agency-Id` y el backend valida el ámbito antes de ejecutar el caso de uso. Los claims del token incluyen `sub`, `role`, `company_id` y `agency_ids[]`.
+Para cada operación el administrador selecciona una agencia autorizada de su empresa. El identificador de esa agencia va en la ruta (`/api/v1/admin/agencies/{agencyId}/…`) y el backend valida el ámbito antes de ejecutar el caso de uso. Los claims del token incluyen `sub`, `role`, `company_id` y `agency_ids[]`.
 
 Cuando tenga acceso a varias agencias, el sistema deberá permitir seleccionar la agencia sobre la cual desea trabajar, manteniendo el contexto de agencia durante la operación.
 
@@ -262,7 +262,7 @@ Empresa B
 
 El backend deberá validar que el usuario tenga autorización sobre la empresa y agencia solicitadas antes de devolver o modificar información.
 
-La existencia de una única base de datos no implica que los usuarios puedan acceder libremente a la información almacenada. El aislamiento será aplicado mediante autenticación, autorización, ámbito organizacional y controles de acceso a los datos. El token contiene `sub`, `role`, `company_id` y `agency_ids[]`; el caso de uso valida la agencia activa indicada por `X-Agency-Id`.
+La existencia de una única base de datos no implica que los usuarios puedan acceder libremente a la información almacenada. El aislamiento será aplicado mediante autenticación, autorización, ámbito organizacional y controles de acceso a los datos. El token contiene `sub`, `role`, `company_id` y `agency_ids[]`; el backend valida la agencia indicada en la ruta (`{agencyId}`) contra esos claims.
 
 ---
 

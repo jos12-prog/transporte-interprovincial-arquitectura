@@ -1,0 +1,32 @@
+flowchart LR
+  subgraph PR["Presentation"]
+    E["ReservationsEndpoints<br/>OnlinePaymentsController"]
+  end
+  subgraph AP["Application"]
+    U["CreateReservationHoldUseCase<br/>StartOnlinePaymentUseCase"]
+    C["«interface»<br/>IReservationRepository<br/>IPaymentGateway"]
+  end
+  subgraph DO["Domain"]
+    EN["Reservation · TripSeat<br/>Payment · Sale"]
+  end
+  subgraph IN["Infrastructure"]
+    R["EfReservationRepository"]
+    AD["MercadoPagoPaymentAdapter<br/>FakePaymentGateway"]
+  end
+  H["Host / Program.cs<br/><small>inyección de dependencias</small>"]
+  E --> U
+  U --> C
+  U --> EN
+  R -. "implementa" .-> C
+  AD -. "implementa" .-> C
+  R --> EN
+  H -. "registra" .-> R
+  H -. "registra" .-> AD
+  classDef a fill:#0E6B5C,color:#fff,stroke:#063F36
+  classDef d fill:#063F36,color:#fff,stroke:#063F36
+  classDef i fill:#DDF2EC,color:#063F36,stroke:#0E6B5C
+  classDef h fill:#F2A93B,color:#063F36,stroke:#063F36
+  class E,U,C a
+  class EN d
+  class R,AD i
+  class H h

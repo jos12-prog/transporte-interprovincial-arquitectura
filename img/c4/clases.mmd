@@ -1,0 +1,87 @@
+classDiagram
+  direction LR
+  class Reservation {
+    +int MaximumSeatsPerHold = 10$
+    +TimeSpan HoldDuration = 10 min$
+    +Guid Id, CompanyId, AgencyId, TripId
+    +Guid? PassengerUserId
+    +ReservationChannel Channel
+    +ReservationStatus Status
+    +DateTimeOffset? ExpiresAtUtc
+    +CreateDigitalHold(...)$ Reservation
+    +CreateCounterConfirmed(...)$ Reservation
+    +UpdateContactDetails(phone, email, consent, now)
+    +Confirm()
+    +ConfirmAfterLatePayment()
+    +Cancel()
+    +Expire(now)
+  }
+  class ReservationSeat {
+    +Guid TripSeatId
+    +ReservationStatus Status
+    +PassengerDetails? Passenger
+    +AssignPassenger(passenger)
+    +UpdatePassengerDuringHold(passenger)
+    +IssueTicket(code, issuedAt) Ticket
+  }
+  class Ticket {
+    +string Code
+    +TicketStatus Status
+    +DateTimeOffset IssuedAtUtc
+  }
+  class TripSeat {
+    +int SeatNumber
+    +int Floor
+    +TripSeatStatus Status
+    +Hold()
+    +ReleaseHold()
+    +ConfirmHeld()
+    +Confirm()
+  }
+  class IReservationRepository {
+    <<interface>>
+    +GetTripSeatsAsync(tripId)
+    +CreateHoldAsync(reservation)
+    +GetOwnedReservationForCheckoutAsync(id, passengerId)
+    +SaveCheckoutChangesAsync(reservation)
+    +CancelHoldAsync(id, passengerId, tokenHash)
+    +ExpireHoldsAsync(nowUtc)
+  }
+  class EfReservationRepository {
+    SELECT ... FOR UPDATE ORDER BY id
+    FOR UPDATE SKIP LOCKED al expirar
+  }
+  class CreateReservationHoldUseCase {
+    +ExecuteAsync(request)
+  }
+  class StartOnlinePaymentUseCase {
+    +ExecuteAsync(reservationId, clientRequestId, token)
+  }
+  class IPaymentGateway {
+    <<interface>>
+    +CreateChargeAsync(command)
+    +GetOrderAsync(orderId)
+    +SearchOrderAsync(paymentId, createdAt)
+    +RefundAsync(refund)
+  }
+  class MercadoPagoPaymentAdapter
+  class FakePaymentGateway
+  class Payment {
+    +PaymentStatus Status
+    +PaymentMethod Method
+  }
+  class OutboxMessage {
+    +string EventType = OnlineSaleConfirmed
+    +string Payload
+  }
+  Reservation "1" *-- "1..10" ReservationSeat : Seats
+  ReservationSeat "1" o-- "0..1" Ticket
+  ReservationSeat ..> TripSeat : TripSeatId
+  CreateReservationHoldUseCase --> IReservationRepository
+  CreateReservationHoldUseCase ..> Reservation : crea
+  IReservationRepository <|.. EfReservationRepository
+  StartOnlinePaymentUseCase --> IPaymentGateway
+  StartOnlinePaymentUseCase ..> Payment
+  IPaymentGateway <|.. MercadoPagoPaymentAdapter
+  IPaymentGateway <|.. FakePaymentGateway
+  Payment ..> OutboxMessage : al aprobarse

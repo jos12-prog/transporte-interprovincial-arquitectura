@@ -14,14 +14,14 @@ Cada componente tiene responsabilidades definidas y se comunica con los demás a
 |---|---|---|
 | CA01 | Aplicación Web Responsive | Interfaces React + TypeScript para pasajero, agente/vendedor, administrador de agencia y superadministrador, en navegador de escritorio o móvil. |
 | CA02 | API REST | Recibir solicitudes HTTPS, validar entradas, autorizar la agencia activa y delegar en casos de uso. |
-| CA03 | Identidad y Acceso | Autenticación JWT con claims `sub`, `role`, `company_id`, `agency_ids[]`; valida empresa y agencia activa (`X-Agency-Id`). |
+| CA03 | Identidad y Acceso | Autenticación JWT con claims `sub`, `role`, `company_id`, `agency_ids[]`; valida empresa y agencia de la ruta (`{agencyId}`) con `AgencyScopeAuthorizationHandler`. |
 | CA04 | Empresas y Agencias | Gestión de empresas, agencias y asignaciones de administradores y agentes. Superadministrador como actor principal. |
 | CA05 | Transporte y Programación | Rutas, destinos, `VehicleModel` (capacidad y `SeatLayout`), vehículos por placa, horarios, tarifas y viajes programados con `TripSeat`. |
 | CA06 | Reservas y Pasajes | Mapa de asientos numerados, reservas de varios asientos/pasajeros, `HELD` digital, concurrencia, estados y emisión de pasajes. |
 | CA07 | Ventas y Pagos | Venta presencial con pago en efectivo, Yape/Plin o POS y confirmación directa; pagos electrónicos con Mercado Pago y reconciliación idempotente. |
 | CA08 | Consultas y Reportes | Búsqueda pública de viajes, consulta de disponibilidad, reportes de ventas, ocupación y demanda para administradores y superadministrador. |
 | CA09 | Auditoría y Notificaciones | Registro de operaciones críticas, Outbox transaccional y alertas; despacho asíncrono por WhatsApp. |
-| CA10 | Persistencia | Una base PostgreSQL con esquema y `DbContext` por módulo, EF Core 8 y Npgsql; `company_id`/`agency_id`, Global Query Filters y validación en casos de uso. |
+| CA10 | Persistencia | Una base PostgreSQL con esquema y `DbContext` por módulo, EF Core 8 y Npgsql; `company_id`/`agency_id`, autorización por agencia y filtrado explícito en cada consulta. |
 | CA11 | Caché | Redis solo para búsquedas de viajes y catálogos con TTL de 60 s; nunca para mapa exacto de asientos o reservas. |
 | CA12 | Cola de Eventos | RabbitMQ consume eventos persistidos en Outbox y procesa notificaciones de forma asíncrona. |
 | CA13 | Adaptador de Pagos | Interfaz `IPaymentGateway` en Aplicación implementada por `MercadoPagoPaymentAdapter` en Infraestructura (`FakePaymentGateway` en desarrollo y CI). |
@@ -31,9 +31,9 @@ Cada componente tiene responsabilidades definidas y se comunica con los demás a
 
 ## 3. Diagrama de componentes arquitectónicos
 
-![Diagrama de componentes arquitectónicos](../../img/componentes-arquitectonicos.svg)
+![Diagrama de componentes arquitectónicos](../../img/c4/componentes.png)
 
-**Figura 2.** Componentes y relaciones principales del monolito modular.
+**Figura 2.** Componentes y relaciones principales del monolito modular, con los nombres del código. Detalle en el [Nivel 3 del modelo C4](../04-modelo-c4/Nivel3-Diagrama-de-Componentes.md).
 
 ---
 
@@ -83,7 +83,7 @@ Outbox (CA09) → RabbitMQ (CA12) → WhatsAppNotificationAdapter (CA14)
 ```text
 Agente / Vendedor (CA01)
        ↓
-API REST (CA02) → validar `X-Agency-Id` y claims (CA03)
+API REST (CA02) → validar `{agencyId}` de la ruta y claims (CA03)
        ↓
 Ventas y Pagos registra efectivo / Yape/Plin / POS
        ↓

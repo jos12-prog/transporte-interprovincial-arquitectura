@@ -14,14 +14,16 @@ La solución distingue cuatro capas:
 |---|---|
 | **Presentación** | Aplicación web React y controladores REST de ASP.NET Core; reciben solicitudes y devuelven respuestas. |
 | **Aplicación** | Ejecuta casos de uso y coordina operaciones de empresas, viajes, reservas, pagos y notificaciones. |
-| **Dominio** | Define entidades, reglas de negocio y políticas de disponibilidad, capacidad, reservas y seguimiento. |
-| **Infraestructura** | Implementa persistencia PostgreSQL con EF Core, identidad, almacenamiento e integraciones externas. |
+| **Dominio** | Define entidades, reglas de negocio y reglas de disponibilidad, capacidad, reservas, pagos y ventas. |
+| **Infraestructura** | Implementa persistencia PostgreSQL con EF Core, emisión de tokens, caché en Redis, mensajería con RabbitMQ e integraciones externas. |
 
 Las dependencias del código se dirigen hacia el núcleo: **dominio y aplicación no dependen de implementaciones de infraestructura**.
 
 ## 3. Diagrama del estilo arquitectónico
 
-![Estilo arquitectónico en capas y monolito modular](../../img/estilo-arquitectonico.svg)
+![Estilo arquitectónico en capas y monolito modular](../../img/c4/estilo.png)
+
+*Figura. Arquitectura en capas dentro de un monolito modular de siete módulos. Fuente Mermaid: [`img/c4/estilo.mmd`](../../img/c4/estilo.mmd).*
 
 ## 4. Organización como monolito modular
 
@@ -36,12 +38,12 @@ Los módulos se comunican mediante contratos internos y casos de uso, evitando e
 3. **Modularidad:** cada módulo conserva sus reglas y contratos; las operaciones entre módulos se coordinan explícitamente.
 4. **Integridad transaccional:** PostgreSQL es la fuente de verdad para reservas y asientos numerados y confirmaciones de pago; la concurrencia se controla sobre TripSeat.
 5. **Seguridad multiempresa:** las operaciones respetan el alcance de empresa, agencia y rol del usuario.
-6. **Integraciones desacopladas:** pagos, notificaciones y almacenamiento se acceden mediante interfaces y adaptadores.
+6. **Integraciones desacopladas:** pagos, notificaciones y asistente de viajes se acceden mediante interfaces y adaptadores.
 7. **Componentes de infraestructura establecidos:** Redis se incorpora como caché para consultas frecuentes (RC12) y RabbitMQ como cola durable para procesamiento asíncrono de notificaciones y eventos secundarios (RC13). Ambos son componentes definidos desde la primera versión de la plataforma.
 
 ## 6. Alcance v1
 
-La v1 utiliza únicamente la aplicación web React responsive. Choferes, réplica de lectura y aplicación móvil nativa quedan como evolución futura. Redis almacena búsquedas de viajes y catálogos con TTL de 60 segundos; nunca cachea el mapa exacto de asientos ni reservas.
+La versión entregada utiliza únicamente la aplicación web React responsive. Choferes, réplica de lectura y aplicación móvil nativa quedan como evolución futura. Redis almacena búsquedas de viajes y catálogos con TTL de 60 segundos; nunca cachea el mapa exacto de asientos ni reservas.
 
 ## 7. Justificación
 

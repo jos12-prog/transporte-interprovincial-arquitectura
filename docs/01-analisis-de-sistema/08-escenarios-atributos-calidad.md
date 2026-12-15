@@ -21,7 +21,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | El 95 % de las consultas deberá responder en **2 segundos o menos**, con menos del **1 % de errores técnicos**, durante una prueba con al menos 200 usuarios concurrentes. |
 | **Verificación** | Ejecutar pruebas de carga y registrar tiempos de respuesta, errores y usuarios concurrentes. |
 | **Drivers relacionados** | DA01, DA06, DA11 |
-| **Estado** | Pendiente de validación en el entorno de pruebas. |
+| **Estado** | **Validado (26/11).** 200 usuarios virtuales con k6: p95 **103,49 ms** y **0 %** de errores con Redis activo. Ver [atributos-calidad.md](../evidencias/atributos-calidad.md). |
 
 ---
 
@@ -38,7 +38,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | En el 100 % de las pruebas, un mismo `TripSeat` deberá tener como máximo **una reserva activa `HELD` o `CONFIRMED`**. No deberán existir registros de sobreventa. |
 | **Verificación** | Ejecutar solicitudes concurrentes sobre el mismo `TripSeat` y comprobar el estado final de reservas y disponibilidad en PostgreSQL. |
 | **Drivers relacionados** | DA01, DA02, DA03, DA07 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado.** 50 usuarios simultáneos sobre el mismo asiento: **1** retención exitosa y **49** respuestas 409, sin sobreventa; dos ventas de ventanilla en paralelo del mismo asiento confirman solo una. Ver [concurrencia-eq02.md](../evidencias/concurrencia-eq02.md). |
 
 ---
 
@@ -55,7 +55,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | El **100 % de los intentos no autorizados** incluidos en las pruebas deberán ser rechazados y no deberán exponer información de otra empresa o agencia. |
 | **Verificación** | Ejecutar pruebas de autorización utilizando diferentes roles, empresas y agencias. |
 | **Drivers relacionados** | DA04, DA05, DA06 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado en los casos probados.** Pruebas de integración y Postman: sin token → 401; rol o agencia ajena → 403; venta o PDF de otro agente → 404. Ver [atributos-calidad.md](../evidencias/atributos-calidad.md). |
 
 ---
 
@@ -72,7 +72,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | Alcanzar una disponibilidad mensual objetivo de **99,5 %** para las operaciones críticas. |
 | **Verificación** | Revisar registros de monitoreo, errores, interrupciones y tiempo total de disponibilidad. |
 | **Drivers relacionados** | DA05, DA06, DA10; decisión ADR-15 |
-| **Estado** | Pendiente de validación en producción o entorno de simulación. |
+| **Estado** | **Parcial.** Con Redis detenido la búsqueda sigue respondiendo (200 usuarios, p95 157,57 ms, 0 % de errores). En producción: reinicio automático de contenedores, 3 réplicas y rollback automático en el despliegue continuo. Falta medir el 99,5 % mensual con un monitor externo de disponibilidad. |
 
 ---
 
@@ -89,7 +89,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | La reserva deberá mantenerse durante **10 minutos** y liberarse automáticamente como máximo **30 segundos después de su expiración**. |
 | **Verificación** | Crear una reserva temporal, esperar su vencimiento y comprobar el cambio de estado y la disponibilidad del asiento. |
 | **Drivers relacionados** | DA02, DA03, DA08 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado.** Retención de 10 minutos; el worker revisa cada 10 s y libera el asiento, también con dos workers a la vez (pruebas de integración `ReservationCreatesHeldSeatsAndExpiresTenMinutesAfterCreation`, `ExpirationWorkerReleasesExpiredSeat`). |
 
 ---
 
@@ -106,7 +106,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | El **100 % de las operaciones** utilizadas en las pruebas deberán mantener una relación consistente entre pago, reserva y pasaje. Las notificaciones duplicadas del proveedor no deberán generar una segunda confirmación. |
 | **Verificación** | Simular aprobaciones, rechazos, errores y mensajes repetidos del proveedor y comprobar los estados finales. |
 | **Drivers relacionados** | DA03, DA09 |
-| **Estado** | Validado con `FakePaymentGateway` en pruebas de integración, Jest API y Newman (aprobación, rechazo, error, webhook repetido y aprobación tardía con reembolso). Pendiente la prueba manual con credenciales de prueba de Mercado Pago. |
+| **Estado** | **Validado.** Aprobación, rechazo, error, webhook repetido y aprobación tardía con reembolso, con `FakePaymentGateway` en integración, Jest y Newman; compra real en producción con tarjeta de prueba de Mercado Pago (APRO) y webhook firmado. Ver [entrega-final.md](../evidencias/entrega-final.md). |
 
 ---
 
@@ -123,7 +123,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | La confirmación de una reserva no deberá depender de la respuesta inmediata de WhatsApp. Los eventos deberán ser procesados correctamente en al menos el **99 %** de las pruebas, considerando reintentos ante fallos temporales. |
 | **Verificación** | Simular envíos exitosos, fallidos y reintentos y verificar el estado de los mensajes en la cola. |
 | **Drivers relacionados** | DA10, DA13 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado.** La venta se confirma sin esperar a WhatsApp (outbox en la misma transacción). Pruebas `WhatsAppOutboxPipelineTests`: entrega única con duplicado descartado, RabbitMQ caído deja el outbox pendiente y reintenta, sin consentimiento no se envía; reintento exponencial con cola de mensajes muertos. En producción se envía la plantilla aprobada `pasaje_confirmado`. |
 
 ---
 
@@ -140,7 +140,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | En las consultas configuradas para caché, al menos el **80 %** de las solicitudes repetitivas deberán ser atendidas mediante Redis durante la prueba definida. |
 | **Verificación** | Comparar solicitudes atendidas por Redis frente a consultas realizadas directamente a PostgreSQL. |
 | **Drivers relacionados** | DA06, DA11 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado.** **99,86 %** de respuestas desde Redis (`X-Cache: HIT`) con 200 usuarios. Ver [atributos-calidad.md](../evidencias/atributos-calidad.md). |
 
 ---
 
@@ -157,7 +157,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | Al duplicar la capacidad de las instancias de aplicación, el sistema deberá mantener el objetivo de rendimiento definido en EQ-01 sin incremento significativo de errores. |
 | **Verificación** | Ejecutar pruebas con diferentes cantidades de instancias y comparar tiempos de respuesta, errores y capacidad procesada. |
 | **Drivers relacionados** | DA01, DA05, DA06, DA14 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **Validado (13/12).** Con 1 CPU por réplica: 1 réplica 237,71 req/s y p95 1.281,95 ms; 3 réplicas **2.479,47 req/s** y p95 **140,11 ms**, 0 % de errores y reparto de carga 33,7 / 33,7 / 32,2 %. Ver [entrega-final.md](../evidencias/entrega-final.md). |
 
 ---
 
@@ -174,7 +174,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 | **Medida de la respuesta** | El **100 % de las operaciones críticas definidas** deberá generar un registro de auditoría con usuario, empresa, agencia, operación, fecha y resultado. |
 | **Verificación** | Ejecutar las operaciones críticas y comprobar la existencia e integridad de sus registros de auditoría. |
 | **Drivers relacionados** | DA04, DA12, DA13 |
-| **Estado** | Pendiente de validación. |
+| **Estado** | **No implementado en la versión entregada.** Hay trazabilidad parcial (ventas, pagos, entregas de notificación y mensajes de outbox guardan fecha y estado), pero no un registro de auditoría unificado de operaciones críticas. |
 
 ---
 
@@ -197,7 +197,7 @@ Los valores cuantitativos establecidos son objetivos iniciales y podrán ser aju
 
 # 12. Relación con la arquitectura
 
-Los escenarios definidos serán utilizados posteriormente para validar las decisiones arquitectónicas.
+Los escenarios se usaron para validar las decisiones arquitectónicas; el estado de cada uno, con su evidencia, está en la fila **Estado** de su tabla y en [atributos-calidad.md](../evidencias/atributos-calidad.md).
 
 ```text
 Drivers arquitectónicos

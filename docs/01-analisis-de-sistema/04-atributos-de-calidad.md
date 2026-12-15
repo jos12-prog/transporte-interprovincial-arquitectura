@@ -119,7 +119,7 @@ La información de reserva, pago, disponibilidad y pasaje deberá mantenerse coh
 
 **Criterio inicial:**
 
-Las máquinas de estados se mantienen separadas: reserva (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`), pago (`PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`) y pasaje (`ISSUED`, `USED`, `VOIDED`). Una reserva digital sigue este flujo:
+Las máquinas de estados se mantienen separadas: reserva (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`), pago (`PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`) y pasaje (`ISSUED`; `USED` y `VOIDED` quedan reservados para abordaje y anulación, fuera del alcance entregado). Una reserva digital sigue este flujo:
 
 ```text
 Disponible

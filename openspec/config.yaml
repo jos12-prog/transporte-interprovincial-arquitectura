@@ -5,7 +5,7 @@ context: |
   Fuente de verdad funcional: openspec/specs/ (domain-baseline) y docs/ (HU01-HU44, RF01-RF49, AC01-AC10, RC01-RC15, DA01-DA14 drivers, ADR-01..ADR-15 decisiones, EQ-01..EQ-10).
   Arquitectura: monolito modular + Clean Architecture con 7 módulos (MI01 Identidad y Acceso, MI02 Empresas y Agencias, MI03 Transporte y Programación, MI04 Reservas y Pasajes, MI05 Ventas y Pagos, MI06 Consultas y Reportes, MI07 Auditoría y Notificaciones).
   Stack: .NET 8 (ASP.NET Core, EF Core + Npgsql), PostgreSQL 16, Redis, RabbitMQ, React 18 + TypeScript + Vite + Tailwind, Docker Compose, GitHub Actions.
-  Integraciones: Culqi (pagos) y WhatsApp Business Cloud API (notificaciones), siempre mediante interfaz + adaptador.
+  Integraciones: Mercado Pago (pagos; Culqi se descartó porque exigía RUC), WhatsApp Business Cloud API (notificaciones) y Anthropic Claude (asistente de viajes), siempre mediante interfaz + adaptador.
   Idioma: artefactos OpenSpec y documentación en español; código, clases, tablas y endpoints en inglés.
   Zona horaria America/Lima; fechas persistidas en UTC.
 

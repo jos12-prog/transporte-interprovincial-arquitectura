@@ -62,7 +62,9 @@ Los objetivos vienen de los escenarios del Sprint 1. Donde la referencia del cur
 | **Mantenibilidad** cobertura del backend | ≥ 80 % líneas | **81,3 %** líneas (5.021/6.169), **69,6 %** ramas, medido el 26/11 con 85 unitarias, 2 de arquitectura y 17 de integración. Al 2026-11-28 pasan 121 unitarias, 2 de arquitectura e Integration 20/20 de ventanilla; el CI publica el reporte de cobertura actualizado como artefacto `backend-coverage` | ✅ Líneas; ramas por debajo | [03](capturas/03-cobertura-backend.png), [03b](capturas/03b-pruebas-backend.png) |
 | **Mantenibilidad** cobertura del frontend | ≥ 80 % líneas | **83,39 %** líneas (909/1.090), 74,79 % sentencias, 63,65 % ramas, 67,82 % funciones; **80/80** pruebas en 11 suites (2026-11-28). Medición anterior (26/11): 83,11 % líneas con 72/72 | ✅ Líneas; ramas por debajo | [04](capturas/04-cobertura-frontend.png), [04b](capturas/04b-cobertura-frontend-resumen.png) |
 | **Integración continua** | Pipeline en verde | CI #24 de `main` en verde; el #21 falló y se corrigió en el #22. En add-counter-sales el #27 falló (variable de Newman y prueba sensible al tiempo) y se corrigió en el #28; `merge: add-counter-sales` en verde | ✅ Cumple | [05](capturas/05-actions.png) |
-| **EQ-06** pagos, **EQ-07** WhatsApp, **EQ-10** auditoría | Ver Sprint 1 | Pago presencial en ventanilla (efectivo, Yape/Plin, POS) atómico con la venta y evento Outbox sin datos personales (2026-11-28); pago en línea, WhatsApp y auditoría no implementados | ⏳ Parcial: resto en Sprint 3 | [evidencias add-counter-sales](README.md#add-counter-sales) |
+| **EQ-06** pagos en línea | 100 % consistente, sin confirmaciones duplicadas | Aprobación, rechazo, error, webhook repetido y aprobación tardía con reembolso validados con `FakePaymentGateway` (integración, Jest, Newman); compra real en producción con tarjeta de prueba APRO y webhook firmado | ✅ Cumple | [README.md](README.md#add-online-payment), [entrega-final.md](entrega-final.md) |
+| **EQ-07** WhatsApp asíncrono | La venta no depende de WhatsApp; ≥ 99 % procesado con reintentos | Outbox en la misma transacción; `WhatsAppOutboxPipelineTests`: entrega única, RabbitMQ caído → reintento, sin consentimiento → no se envía; reintento exponencial y cola de mensajes muertos. Plantilla `pasaje_confirmado` aprobada y activa en producción | ✅ Cumple | [WhatsAppOutboxPipelineTests](../../tests/Integration/WhatsAppOutboxPipelineTests.cs) |
+| **EQ-10** auditoría | 100 % de operaciones críticas auditadas | No hay un registro de auditoría unificado; solo trazabilidad parcial (ventas, pagos, entregas y outbox con fecha y estado) | ❌ No implementado (fuera del alcance entregado) | — |
 
 ### Comparación con y sin caché (misma máquina, mismo perfil)
 
@@ -86,7 +88,7 @@ Además, el circuit breaker evitó errores: aun con la caché desactivada, el tr
 - **EQ-09:** resuelto el 13/12 (1 frente a 3 réplicas, ver la tabla de resultados).
 - **EQ-06 y EQ-07:** implementados en el Sprint 3 (Mercado Pago y WhatsApp con Outbox y RabbitMQ); ver [README.md](README.md#add-online-payment).
 - **EQ-04:** medir la disponibilidad real con un monitor externo.
-- **EQ-10:** auditoría.
+- **EQ-10:** registro de auditoría unificado (no implementado en la versión entregada).
 - **Cobertura de ramas** (69,6 % en backend y 64 % en frontend): subirla en los módulos de administración.
 
 ## 7. Cómo reproducir

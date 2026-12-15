@@ -1,0 +1,29 @@
+flowchart TB
+  SPA["<b>Presentación (cliente)</b><br/>SPA React 18 · pasajero, ventanilla,<br/>administrador de agencia, superadministrador"]
+  subgraph API["Backend ASP.NET Core 8 · un solo despliegue (3 réplicas sin estado)"]
+    direction TB
+    P["<b>Presentación</b><br/>Controladores REST y minimal API /api/v1 · autorización por rol y agencia"]
+    A["<b>Aplicación</b><br/>Casos de uso · contratos (IReservationRepository, IPaymentGateway,<br/>INotificationGateway, ITravelAssistantGateway, ITripSearchCache)"]
+    D["<b>Dominio</b><br/>Entidades y reglas · Reservation, TripSeat, Payment, Sale, Trip…"]
+    I["<b>Infraestructura</b><br/>EF Core + Npgsql · Redis · RabbitMQ · adaptadores de<br/>Mercado Pago, WhatsApp y Claude · workers"]
+    M["IdentityAccess · CompaniesAgencies · TransportScheduling · Reservations ·<br/>SalesPayments · QueriesReports · AuditNotifications<br/><small>cada módulo atraviesa las cuatro capas y tiene su esquema en PostgreSQL</small>"]
+  end
+  DB[("PostgreSQL · Redis · RabbitMQ")]
+  EXT["Mercado Pago · WhatsApp · Anthropic"]
+  SPA -- "HTTPS / JSON" --> P
+  P --> A --> D
+  I -. "implementa contratos" .-> A
+  I -. "usa" .-> D
+  I --> DB
+  I --> EXT
+  M ~~~ P
+  classDef layer fill:#0E6B5C,color:#fff,stroke:#063F36
+  classDef core fill:#063F36,color:#fff,stroke:#063F36
+  classDef infra fill:#DDF2EC,color:#063F36,stroke:#0E6B5C
+  classDef ext fill:#E5E7EB,color:#111,stroke:#6B7280
+  classDef mods fill:#F2A93B,color:#063F36,stroke:#063F36
+  class P,A layer
+  class D core
+  class I infra
+  class DB,EXT,SPA ext
+  class M mods

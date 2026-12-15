@@ -1,0 +1,24 @@
+flowchart LR
+  P(["👤 Pasajero<br/><small>Busca viajes, reserva asientos,<br/>paga en línea y descarga su pasaje</small>"])
+  AG(["👤 Agente de ventanilla<br/><small>Vende pasajes presenciales<br/>en su agencia</small>"])
+  AD(["👤 Administrador de agencia<br/><small>Gestiona rutas, tarifas, flota,<br/>viajes y su tablero</small>"])
+  SA(["👤 Superadministrador<br/><small>Gestiona empresas, agencias,<br/>modelos de vehículo y personal</small>"])
+  S["<b>RutaAndina</b><br/>Plataforma de reservas de transporte<br/>interprovincial desde Ayacucho<br/><small>[Sistema de software]</small>"]
+  MP["<b>Mercado Pago</b><br/><small>[Sistema externo]</small><br/>Cobro con tarjeta, webhooks<br/>firmados y reembolsos"]
+  WA["<b>WhatsApp Cloud API (Meta)</b><br/><small>[Sistema externo]</small><br/>Confirmación de compra<br/>al celular del pasajero"]
+  AN["<b>Anthropic Claude API</b><br/><small>[Sistema externo]</small><br/>Interpreta consultas en lenguaje<br/>natural del asistente de viajes"]
+  P -- "Usa (HTTPS)" --> S
+  AG -- "Opera ventanilla (HTTPS)" --> S
+  AD -- "Administra (HTTPS)" --> S
+  SA -- "Configura la plataforma (HTTPS)" --> S
+  S -- "Crea órdenes, consulta y reembolsa<br/>(HTTPS, REST)" --> MP
+  MP -. "Webhook de estado de la orden<br/>(HTTPS, firma HMAC)" .-> S
+  S -- "Envía plantilla pasaje_confirmado<br/>(HTTPS, Graph API)" --> WA
+  WA -. "Mensaje" .-> P
+  S -- "Extrae origen, destino y fecha<br/>(HTTPS, Messages API)" --> AN
+  classDef person fill:#063F36,color:#fff,stroke:#063F36
+  classDef sys fill:#0E6B5C,color:#fff,stroke:#063F36,stroke-width:2px
+  classDef ext fill:#E5E7EB,color:#111,stroke:#6B7280
+  class P,AG,AD,SA person
+  class S sys
+  class MP,WA,AN ext

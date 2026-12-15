@@ -2,81 +2,117 @@
 
 ## 1. Propósito
 
-Esta vista describe clases, interfaces y métodos conceptuales de Reservas y Pasajes (MI04) y Ventas y Pagos (MI05). Los ejemplos son documentales; no afirman que el código esté implementado.
+Este nivel muestra las clases reales de **Reservations (MI04)** y **SalesPayments (MI05)**, los dos módulos donde se juega la regla central del negocio: **cero sobreventa** con pago en línea. Todo lo que aparece aquí existe en `src/backend/Modules`; los fragmentos de código están copiados del repositorio.
 
-El control de concurrencia se realiza sobre `TripSeat` (DA02); **cero sobreventa** es un objetivo de diseño garantizado por ADR-07 y verificado mediante EQ-02.
+---
 
-## 2. Diagramas
+## 2. Diagrama de clases
 
-![Diagrama de clases; pendiente de regenerar](../../img/diagrama-codigo-c4.svg)
+![Diagrama de clases de Reservations y SalesPayments (C4, nivel 4)](../../img/c4/clases.png)
 
-La imagen referenciada contiene nombres e IDs previos y queda marcada como **pendiente de regenerar**; la lista está en el README.
+*Figura 1. Clases principales (C4, nivel 4). Fuente Mermaid: [`img/c4/clases.mmd`](../../img/c4/clases.mmd).*
 
-![Diagrama de secuencia; pendiente de regenerar](../../img/diagrama-secuencia-c4.svg)
+## 3. Secuencia de una compra en línea
 
-La imagen referenciada contiene conceptos previos y queda marcada como **pendiente de regenerar**; la lista está en el README.
+![Secuencia de compra en línea con Mercado Pago y WhatsApp](../../img/c4/secuencia.png)
 
-## 3. Contratos y componentes
+*Figura 2. Desde la retención del asiento hasta el WhatsApp de confirmación. Fuente Mermaid: [`img/c4/secuencia.mmd`](../../img/c4/secuencia.mmd).*
 
-### MI04 — Reservas y Pasajes
+1. El pasajero elige asientos y `CreateReservationHoldUseCase` bloquea las filas `trip_seats` (`FOR UPDATE`, en orden de id) y crea la reserva `Held` por 10 minutos.
+2. Completa pasajeros y contacto (`UpdateReservationCheckout`) y paga con el Card Payment Brick, que entrega un token.
+3. `StartOnlinePaymentUseCase` registra el `Payment` en `Pending` (idempotente por `clientRequestId`) y llama a `IPaymentGateway.CreateChargeAsync` con `X-Idempotency-Key`.
+4. Si Mercado Pago aprueba, `OnlinePaymentApprovalCoordinator` confirma reserva y asientos, crea la venta, los pasajes y el `OutboxMessage` en **una sola transacción**.
+5. El webhook firmado de Mercado Pago llega después y se reconcilia de forma idempotente (no duplica ventas).
+6. `OutboxDispatchWorker` publica `OnlineSaleConfirmed` en RabbitMQ; `RabbitMqNotificationConsumer` envía la plantilla de WhatsApp. La venta de ventanilla sigue el mismo camino con el evento `CounterSaleWhatsappRequested`.
 
-- `ConfirmReservationUseCase` coordina la confirmación; `CreateReservationUseCase`, `CancelReservationUseCase`, `RescheduleReservationUseCase` e `IssueTicketUseCase` cubren sus operaciones respectivas.
-- `IReservationRepository` e `ISeatAvailabilityService` son interfaces de Aplicación. `ReservationRepository` (EF Core) es la implementación de persistencia en Infraestructura.
-- `Reservation` expone `Create`, `Confirm`, `Cancel`, `Expire` y `Reschedule`. Una reserva puede agrupar varios `TripSeat`, cada uno asociado a un pasajero.
-- Estados de reserva: `HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`.
+---
 
-### MI05 — Ventas y Pagos
+## 4. Clases y contratos
 
-- `ProcessPaymentUseCase` usa `IPaymentGateway` (interfaz en Aplicación); `MercadoPagoPaymentAdapter` la implementa en Infraestructura.
-- El Card Payment Brick de Mercado Pago entrega el token; el backend crea la order y verifica la respuesta. Los webhooks firmados HMAC se reconcilian consultando la order, idempotentemente por los identificadores del proveedor.
-- Estados de pago: `PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`.
-- `INotificationGateway` es el contrato de Aplicación; `WhatsAppNotificationAdapter` es su implementación en Infraestructura. Outbox y RabbitMQ despachan notificaciones asíncronas.
-- Estados de pasaje: `ISSUED`, `USED`, `VOIDED`.
+### MI04 — Reservations
 
-Toda integración externa y persistencia se accede mediante interfaz en Aplicación e implementación en Infraestructura.
+| Tipo | Capa | Responsabilidad |
+|---|---|---|
+| `Reservation` | Domain | Agregado raíz. Constantes `MaximumSeatsPerHold = 10` y `HoldDuration = 10 min`. Fábricas `CreateDigitalHold` (canal digital, `Held`) y `CreateCounterConfirmed` (ventanilla, `Confirmed`). Transiciones `Confirm`, `ConfirmAfterLatePayment`, `Cancel`, `Expire(now)`. |
+| `ReservationSeat` | Domain | Un asiento dentro de la reserva: `AssignPassenger`, `UpdatePassengerDuringHold`, `IssueTicket(code, issuedAt)`. |
+| `TripSeat` | Domain | Asiento físico de un viaje: `Hold`, `ReleaseHold`, `ConfirmHeld`, `Confirm`. |
+| `Ticket` | Domain | Pasaje emitido con código único. |
+| `IReservationRepository` | Application | `GetTripSeatsAsync`, `CreateHoldAsync`, `GetOwnedReservationForCheckoutAsync`, `SaveCheckoutChangesAsync`, `CancelHoldAsync`, `GetExpiredHoldReservationIdsAsync`, `ExpireHoldsAsync`. |
+| `ISeatAvailabilityService` | Application | Disponibilidad expuesta a otros módulos vía `IReservationsApi`. |
+| `EfReservationRepository` | Infrastructure | Implementación EF Core con bloqueo de filas. |
+| `ReservationHoldExpirationWorker` | Infrastructure | Expira retenciones vencidas con `FOR UPDATE SKIP LOCKED`, seguro con varias réplicas. |
 
-## 4. Patrones de diseño
+Estados: reserva `Held`, `Confirmed`, `Cancelled`, `Expired`, `Rescheduled`; asiento de viaje `Available`, `Held`, `Confirmed`; pasaje `Issued`.
 
-| Código | Patrón | Clase / interfaz | Aplicación |
+### MI05 — SalesPayments
+
+| Tipo | Capa | Responsabilidad |
+|---|---|---|
+| `Payment`, `Sale`, `OutboxMessage` | Domain | Pago (`Pending`, `Approved`, `Rejected`, `Error`, `Refunded`; método `Cash`, `YapePlin`, `Pos`, `Card`), venta emitida y evento pendiente de publicar. |
+| `StartOnlinePaymentUseCase` | Application | Inicia el cobro en línea, idempotente. |
+| `ReconcileMercadoPagoWebhookUseCase`, `ReconcileOnlinePaymentUseCase` | Application | Reconcilian el estado consultando la orden real. |
+| `RefundLateOnlinePaymentUseCase` | Application | Reembolsa si el pago llegó tarde y los asientos ya no están libres. |
+| `CreateCounterSaleUseCase` | Application | Venta de ventanilla con pago presencial y emisión inmediata. |
+| `IPaymentGateway` | Application | `CreateChargeAsync`, `GetOrderAsync`, `SearchOrderAsync`, `RefundAsync`. |
+| `MercadoPagoPaymentAdapter`, `FakePaymentGateway` | Infrastructure | Implementaciones real y de prueba. |
+| `MercadoPagoWebhookSignatureValidator` | Infrastructure | Valida la firma HMAC SHA-256 del webhook. |
+| `QuestTicketPdfGenerator` | Infrastructure | Genera el PDF de los pasajes (QuestPDF). |
+| `OutboxDispatchWorker`, `RabbitMqOutboxEventPublisher` | Infrastructure | Publican el outbox en RabbitMQ con confirmación del publicador. |
+
+---
+
+## 5. Patrones de diseño aplicados
+
+| Código | Patrón | Dónde está en el código | Para qué |
 |---|---|---|---|
-| PD01 | Repository | `IReservationRepository` / `ReservationRepository` | Persistencia EF Core desacoplada. |
-| PD02 | Dependency Injection | Contenedor IoC | Conecta contratos y adaptadores. |
-| PD03 | Strategy | `ICancellationPolicy` | Políticas por anticipación, pendientes de validación comercial. |
-| PD04 | Adapter | `IPaymentGateway` / `MercadoPagoPaymentAdapter`; `INotificationGateway` / `WhatsAppNotificationAdapter` | Aísla proveedores externos. |
-| PD05 | Factory Method | `Reservation.Create(...)` | Crea reservas válidas. |
+| PD01 | Repository | `IReservationRepository` / `EfReservationRepository` | Aísla EF Core y el SQL de bloqueo del caso de uso. |
+| PD02 | Dependency Injection | `InfrastructureRegistration` de cada módulo y `Program.cs` | Conecta contratos con implementaciones. |
+| PD03 | Adapter | `IPaymentGateway` → `MercadoPagoPaymentAdapter`; `INotificationGateway` → `WhatsAppNotificationAdapter`; `ITravelAssistantGateway` → `ClaudeTravelAssistantGateway` | Traduce la API de cada proveedor al contrato del dominio. |
+| PD04 | Strategy (por configuración) | Implementación real o `Fake…` elegida al arrancar con `PAYMENTS_PROVIDER`, `WHATSAPP_PROVIDER` y `ASSISTANT_PROVIDER` | Cambiar el comportamiento sin tocar el caso de uso. |
+| PD05 | Factory Method | `Reservation.CreateDigitalHold(...)`, `Reservation.CreateCounterConfirmed(...)` | Solo se crean reservas en un estado válido para su canal. |
+| PD06 | Transactional Outbox | `OutboxMessage` + `OutboxDispatchWorker` + `RabbitMqOutboxEventPublisher` | Garantiza que la notificación se publique si y solo si la venta se guardó. |
 
-## 5. Ejemplo de dominio
+---
+
+## 6. Fragmentos del dominio
+
+Fábrica de la retención digital (`Reservation.cs`):
 
 ```csharp
-public enum ReservationStatus
+public static Reservation CreateDigitalHold(
+    Guid id, Guid companyId, Guid agencyId, Guid tripId,
+    Guid passengerUserId, string holdTokenHash,
+    IEnumerable<Guid> tripSeatIds, DateTimeOffset createdAt)
 {
-    HELD, CONFIRMED, CANCELLED, EXPIRED, RESCHEDULED
-}
+    if (passengerUserId == Guid.Empty)
+        throw new ArgumentException("A passenger user identifier is required.", nameof(passengerUserId));
+    if (string.IsNullOrWhiteSpace(holdTokenHash))
+        throw new ArgumentException("A hold token hash is required.", nameof(holdTokenHash));
 
-public sealed class Reservation
-{
-    public ReservationStatus Status { get; private set; }
-    public IReadOnlyCollection<TripSeat> Seats => _seats;
-
-    public static Reservation Create(IEnumerable<TripSeat> seats)
-    {
-        // Valida que haya asientos numerados y crea la retención digital.
-        throw new NotImplementedException();
-    }
-
-    public void Confirm() { /* transición de dominio */ }
-    public void Cancel() { /* transición de dominio */ }
-    public void Expire() { /* libera los TripSeat retenidos */ }
-    public void Reschedule() { /* política comercial por validar */ }
+    var createdAtUtc = createdAt.ToUniversalTime();
+    return new Reservation(id, companyId, agencyId, tripId, passengerUserId, ReservationChannel.Digital,
+        ReservationStatus.Held, holdTokenHash, createdAtUtc.Add(HoldDuration), tripSeatIds, createdAtUtc);
 }
 ```
 
-El fragmento ilustra el vocabulario canónico, no es código ejecutable.
+Transición de expiración, que no permite expirar antes de tiempo:
 
-## 6. Concurrencia e idempotencia
+```csharp
+public void Expire(DateTimeOffset now)
+{
+    if (Status != ReservationStatus.Held)
+        throw new InvalidOperationException($"Reservation cannot expire from {Status}.");
+    if (ExpiresAtUtc is null || now.ToUniversalTime() < ExpiresAtUtc.Value)
+        throw new InvalidOperationException("Reservation cannot expire before its hold duration has elapsed.");
+    TransitionHeldTo(ReservationStatus.Expired);
+}
+```
 
-La asignación bloquea las filas de `TripSeat` con `SELECT ... FOR UPDATE`; un índice único parcial sobre `trip_seat_id` impide reservas activas duplicadas para estados `HELD` y `CONFIRMED`. Un `BackgroundService` expira retenciones cada 10 segundos usando `FOR UPDATE SKIP LOCKED`.
+---
 
-Las ventas digitales retienen asientos por 10 minutos. El agente registra pago presencial (efectivo, Yape/Plin o POS) y confirma directamente. Si una aprobación de Mercado Pago llega tras expirar la retención, solo se confirma si todos los asientos siguen libres; de lo contrario el pago queda `REFUNDED`.
+## 7. Concurrencia e idempotencia
 
-La notificación se escribe mediante Outbox en la transacción y se publica asíncronamente; no se realiza una llamada síncrona al proveedor dentro del caso de uso transaccional.
+* **Dos capas contra la sobreventa:** `EfReservationRepository` bloquea los `trip_seats` con `SELECT … FOR UPDATE ORDER BY id`, y `ReservationSeatConfiguration` crea un índice único sobre `trip_seat_id` con filtro `status IN ('Held', 'Confirmed')`. Si dos solicitudes llegan a la vez, una gana y la otra recibe 409. Evidencia: [concurrencia-eq02.md](../evidencias/concurrencia-eq02.md) (50 usuarios sobre el mismo asiento: 1 éxito y 49 respuestas 409).
+* **Pago tardío:** si la aprobación llega cuando la retención ya expiró, `ConfirmAfterLatePayment` confirma solo si todos los asientos siguen libres; si no, `RefundLateOnlinePaymentUseCase` reembolsa.
+* **Idempotencia:** `clientRequestId` en el inicio del pago, `X-Idempotency-Key` hacia Mercado Pago, identificadores del proveedor en el webhook y `MessageId` en las entregas de WhatsApp.
+* **Sin llamadas externas dentro de la transacción:** la notificación se escribe en el outbox y se envía después.

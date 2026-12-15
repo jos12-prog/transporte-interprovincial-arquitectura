@@ -1,0 +1,35 @@
+flowchart TB
+  U(["👤 Pasajero / Agente / Administradores<br/><small>Navegador web</small>"])
+  MPX["Mercado Pago<br/><small>[externo]</small>"]
+  CF["<b>Cloudflare</b><br/><small>[DNS, CDN y proxy TLS]</small><br/>rutaandina.me · SSL Full (strict)"]
+  subgraph VM["Azure VM Ubuntu 24.04 · B2als_v2 (2 vCPU, 4 GiB)"]
+    CAD["<b>Caddy</b><br/><small>[proxy inverso, fuera de Compose]</small><br/>HTTPS Let's Encrypt, IP real del cliente"]
+    subgraph DC["Docker Compose"]
+      FE["<b>frontend</b><br/><small>[nginx + SPA React 18, Vite, Tailwind]</small><br/>Sirve la SPA y reenvía /api/"]
+      GW["<b>gateway</b><br/><small>[nginx 1.27, least_conn]</small><br/>Balancea entre réplicas"]
+      API["<b>api × 3 réplicas</b><br/><small>[ASP.NET Core 8, monolito modular]</small><br/>7 módulos, REST /api/v1, JWT Bearer,<br/>workers de outbox y expiración"]
+      PG[("<b>postgres</b><br/><small>[PostgreSQL 16]</small><br/>7 esquemas, uno por módulo")]
+      RD[("<b>redis</b><br/><small>[Redis 7]</small><br/>Caché de búsqueda 60 s<br/>y rate limiting")]
+      MQ[["<b>rabbitmq</b><br/><small>[RabbitMQ 3]</small><br/>transport.events + reintentos<br/>y cola de mensajes muertos"]]
+    end
+  end
+  EXT["Mercado Pago · WhatsApp Cloud API · Anthropic<br/><small>[sistemas externos]</small>"]
+  U -- "HTTPS" --> CF
+  CF -- "HTTPS (origen)" --> CAD
+  MPX -. "Webhook HTTPS<br/>(URL de Azure)" .-> CAD
+  CAD -- "HTTP localhost:3000" --> FE
+  FE -- "HTTP /api/ → :8080" --> GW
+  GW -- "HTTP" --> API
+  API -- "SQL (Npgsql, pool 40)" --> PG
+  API -- "RESP" --> RD
+  API -- "AMQP (confirmaciones del publicador)" --> MQ
+  MQ -- "AMQP (consumidor)" --> API
+  API -- "HTTPS" --> EXT
+  classDef c fill:#0E6B5C,color:#fff,stroke:#063F36
+  classDef d fill:#DDF2EC,color:#063F36,stroke:#0E6B5C
+  classDef e fill:#E5E7EB,color:#111,stroke:#6B7280
+  classDef p fill:#063F36,color:#fff,stroke:#063F36
+  class FE,GW,API,CAD c
+  class PG,RD,MQ d
+  class CF,EXT,MPX e
+  class U p

@@ -179,7 +179,7 @@ La plataforma será utilizada por múltiples empresas y agencias, pero se manten
 
 ## Decisión
 
-Se utilizará una **base PostgreSQL compartida**, con un esquema y un `DbContext` por módulo. La separación de tenants se aplicará mediante `company_id`, `agency_id`, Global Query Filters y validación de autorización en cada caso de uso; los módulos accederán a datos ajenos solo mediante contratos públicos.
+Se utilizará una **base PostgreSQL compartida**, con un esquema y un `DbContext` por módulo. La separación de tenants se aplicará mediante `company_id` y `agency_id` en las tablas, la política de autorización por agencia (`AgencyScopeAuthorizationHandler`) y el filtrado explícito en cada consulta; los módulos accederán a datos ajenos solo mediante contratos públicos.
 
 Las entidades operativas tendrán referencia a su ámbito organizacional.
 
@@ -244,7 +244,7 @@ Puede administrar la plataforma y gestionar empresas, agencias y administradores
 
 ### Administrador de Agencia
 
-Puede gestionar una o varias agencias autorizadas pertenecientes a una sola empresa. El token contiene `sub`, `role`, `company_id` y `agency_ids[]`; la agencia activa se envía en `X-Agency-Id` y el backend la valida en cada caso de uso.
+Puede gestionar una o varias agencias autorizadas pertenecientes a una sola empresa. El token contiene `sub`, `role`, `company_id` y `agency_ids[]`; la agencia sobre la que opera va en la ruta (`/api/v1/admin/agencies/{agencyId}/…`) y el backend comprueba que esté en `agency_ids[]` y pertenezca a su empresa antes de ejecutar el caso de uso.
 
 ### Agente/Vendedor
 
@@ -321,7 +321,7 @@ PAGO CONFIRMADO   SIN PAGO
               LIBERAR ASIENTOS
 ```
 
-Las máquinas de estados se mantienen separadas: reserva `HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`; pago `PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`; pasaje `ISSUED`, `USED`, `VOIDED`.
+Las máquinas de estados se mantienen separadas: reserva `HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`; pago `PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`; pasaje `ISSUED` (`USED` y `VOIDED` reservados para abordaje y anulación, fuera del alcance entregado).
 
 ## Justificación
 

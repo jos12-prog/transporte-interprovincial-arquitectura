@@ -30,10 +30,10 @@ Cada clase o componente debe tener una responsabilidad claramente definida.
 
 **Aplicación: módulo Reservas y Pasajes**
 
-- `ReservationsController`: recibe solicitudes HTTP y devuelve respuestas.
-- `CreateReservationUseCase`: coordina el caso de uso de creación de reservas.
-- `Reservation`: representa la reserva y sus reglas de estado.
-- `ReservationRepository`: implementa las operaciones de persistencia.
+- `ReservationsEndpoints`: recibe solicitudes HTTP y traduce excepciones a 400, 404 y 409.
+- `CreateReservationHoldUseCase`: coordina la retención de asientos.
+- `Reservation`: representa la reserva y sus transiciones de estado.
+- `EfReservationRepository`: implementa la persistencia con EF Core y el bloqueo de filas.
 
 **Criterio:** modificar la tecnología de persistencia no debe requerir cambios en las reglas de negocio de la entidad Reserva.
 
@@ -41,11 +41,11 @@ Cada clase o componente debe tener una responsabilidad claramente definida.
 
 Los componentes deben permitir extender comportamientos sin modificar innecesariamente el código existente.
 
-**Aplicación: políticas de cancelación y reprogramación**
+**Aplicación: proveedores externos**
 
-`ICancellationPolicy` permite encapsular variantes basadas en anticipación. Los plazos y condiciones concretos están pendientes de validación comercial.
+Para agregar un proveedor se crea una implementación nueva de `IPaymentGateway`, `INotificationGateway` o `ITravelAssistantGateway` y se registra por configuración. Así se pasó de Culqi a Mercado Pago y se agregó el asistente con Claude sin modificar los casos de uso existentes.
 
-**Criterio:** añadir una política validada no debe obligar a modificar las reglas de otras políticas.
+**Criterio:** añadir un proveedor no obliga a modificar los casos de uso que lo consumen.
 
 ### 3.3. PR03 — Sustitución de Liskov (LSP)
 
@@ -53,7 +53,7 @@ Las implementaciones de una interfaz deben respetar el comportamiento establecid
 
 **Aplicación: integración de pagos**
 
-Los adaptadores que implementen `IPaymentGateway` deben devolver resultados coherentes y verificables, independientemente del proveedor externo utilizado.
+`MercadoPagoPaymentAdapter` y `FakePaymentGateway` implementan `IPaymentGateway` y devuelven el mismo tipo de resultado (`ProviderCharge`); por eso las pruebas automáticas con la implementación falsa son válidas para la real.
 
 **Criterio:** cambiar el adaptador de pagos no debe alterar las reglas de confirmación de una reserva.
 
@@ -63,9 +63,9 @@ Los componentes deben depender únicamente de las operaciones que necesitan.
 
 **Aplicación: persistencia y servicios externos**
 
-Se utilizarán contratos específicos, como:
+Se usan contratos específicos:
 
-- `IReservationRepository`: persistencia de reservas; `ReservationRepository` (Infraestructura/EF Core) lo implementa.
+- `IReservationRepository`: persistencia de reservas; `EfReservationRepository` (Infraestructura/EF Core) lo implementa.
 - `ISeatAvailabilityService`: disponibilidad de asientos numerados.
 - `IPaymentGateway`: integración con pagos.
 - `INotificationGateway`: envío de notificaciones.
@@ -78,7 +78,7 @@ Los casos de uso deben depender de abstracciones y no de implementaciones tecnol
 
 **Aplicación: módulo Reservas y Pasajes**
 
-`CreateReservationUseCase` utiliza `IReservationRepository`, mientras que `ReservationRepository` implementa ese contrato mediante Entity Framework Core y PostgreSQL.
+`CreateReservationHoldUseCase` utiliza `IReservationRepository`, mientras que `EfReservationRepository` implementa ese contrato mediante Entity Framework Core y PostgreSQL.
 
 La configuración de ASP.NET Core conecta ambas implementaciones mediante inyección de dependencias.
 

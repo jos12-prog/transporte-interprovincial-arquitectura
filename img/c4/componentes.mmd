@@ -1,0 +1,34 @@
+flowchart TB
+  SPA(["SPA React (vía gateway nginx)"])
+  subgraph API["Contenedor api · ASP.NET Core 8 · Host: autorización por rol y agencia, rate limiting en Redis, coordinadores transaccionales"]
+      IA["<b>IdentityAccess</b><br/><small>AuthController, StaffAccountsController<br/>Login, RegisterPassenger, ChangePassword,<br/>CreateStaffAccount · JWT con company_id y agency_ids</small>"]
+      CA["<b>CompaniesAgencies</b><br/><small>PlatformCompaniesController<br/>SaveCompany, SaveAgency, SetActive</small>"]
+      TS["<b>TransportScheduling</b><br/><small>AgencyCatalogAdminController<br/>SaveRoute, SaveFare, SaveVehicle,<br/>ScheduleTripsBatch, RepriceFutureTrips</small>"]
+      QR["<b>QueriesReports</b><br/><small>TripSearch, TravelAssistant y AgencyDashboard<br/>SearchTrips → RedisTripSearchCache (60 s)<br/>AskTravelAssistant → ITravelAssistantGateway</small>"]
+      RS["<b>Reservations</b><br/><small>ReservationsEndpoints (minimal API)<br/>CreateReservationHold, GetTripSeatMap,<br/>UpdateReservationCheckout, ReleaseReservationHold<br/>ReservationHoldExpirationWorker<br/>EfReservationRepository (FOR UPDATE)</small>"]
+      HC["<b>Coordinadores del Host</b><br/><small>OnlinePaymentApprovalCoordinator<br/>CounterSaleTransactionCoordinator<br/>EfTripReservationGuard</small>"]
+      SP["<b>SalesPayments</b><br/><small>OnlinePayments, MercadoPagoWebhook y CounterSales<br/>StartOnlinePayment, ReconcileMercadoPagoWebhook,<br/>CreateCounterSale, GetReservationTicketsPdf<br/>IPaymentGateway · OutboxDispatchWorker</small>"]
+      AN["<b>AuditNotifications</b><br/><small>RabbitMqNotificationConsumer<br/>ProcessOnlineSaleConfirmed<br/>INotificationGateway</small>"]
+  end
+    PG[("PostgreSQL")]
+    RDS[("Redis")]
+    MQ[["RabbitMQ"]]
+    ANT["Anthropic<br/><small>ClaudeTravelAssistantGateway</small>"]
+    MP["Mercado Pago<br/><small>MercadoPagoPaymentAdapter</small>"]
+    WA["WhatsApp Cloud API<br/><small>WhatsAppNotificationAdapter</small>"]
+  SPA --> IA & CA & TS & QR & RS & SP
+  SP --> HC --> RS
+  SP -- "OnlineSaleConfirmed" --> MQ --> AN
+  RS --> PG
+  QR --> RDS
+  QR --> ANT
+  SP --> MP
+  AN --> WA
+  classDef m fill:#0E6B5C,color:#fff,stroke:#063F36
+  classDef h fill:#F2A93B,color:#063F36,stroke:#063F36
+  classDef d fill:#DDF2EC,color:#063F36,stroke:#0E6B5C
+  classDef e fill:#E5E7EB,color:#111,stroke:#6B7280
+  class IA,CA,TS,QR,RS,SP,AN m
+  class HC h
+  class PG,RDS,MQ d
+  class MP,WA,ANT,SPA e

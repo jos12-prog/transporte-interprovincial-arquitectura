@@ -72,7 +72,7 @@ Empresa B
 
 Un usuario perteneciente a **Empresa A / Agencia A1** no podrá consultar ni modificar información de **Empresa B / Agencia B1**.
 
-El token incluye `sub`, `role`, `company_id` y `agency_ids[]`. Para seleccionar una agencia autorizada, el cliente envía su identificador en `X-Agency-Id`; el backend valida el rol, la empresa y la pertenencia de la agencia en cada caso de uso.
+El token incluye `sub`, `role`, `company_id` y `agency_ids[]`. Para operar una agencia autorizada, su identificador va en la ruta (`/api/v1/admin/agencies/{agencyId}/…`); el backend valida el rol, la empresa y la pertenencia de la agencia en cada caso de uso.
 
 ## 3. Restricciones sobre reservas
 
@@ -92,7 +92,7 @@ CONFIRMADA
 PASaje EMITIDO
 ```
 
-La retención `HELD` se aplica solo a reservas digitales. Las ventas presenciales se confirman directamente al registrar el pago. Las máquinas de estado son: reserva (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`), pago (`PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`) y pasaje (`ISSUED`, `USED`, `VOIDED`).
+La retención `HELD` se aplica solo a reservas digitales. Las ventas presenciales se confirman directamente al registrar el pago. Las máquinas de estado son: reserva (`HELD`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `RESCHEDULED`), pago (`PENDING`, `APPROVED`, `REJECTED`, `ERROR`, `REFUNDED`) y pasaje (`ISSUED`; `USED` y `VOIDED` quedan reservados para abordaje y anulación, fuera del alcance entregado).
 
 Si transcurren los 10 minutos sin confirmación del pago:
 

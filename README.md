@@ -2,7 +2,7 @@
 
 ## 1. Descripción del Proyecto
 
-Proyecto académico orientado al análisis, diseño y documentación formal de la arquitectura de una **Plataforma Integrada de Reservas y Gestión de Transporte Interprovincial** en la región de Ayacucho y sus rutas interregionales.
+Proyecto académico de análisis, diseño, implementación y despliegue de **RutaAndina**, una **Plataforma Integrada de Reservas y Gestión de Transporte Interprovincial** que parte de Ayacucho (Huamanga) hacia sus provincias. El sistema está en línea en **https://rutaandina.me**.
 
 La plataforma centraliza la oferta de servicios de múltiples empresas y agencias de transporte, permitiendo a los pasajeros consultar rutas, horarios, tarifas y disponibilidad de asientos numerados en tiempo real, adquiriendo pasajes de manera digital, segura y sin fricciones.
 
@@ -11,6 +11,8 @@ La arquitectura aborda escenarios críticos de alta demanda (Semana Santa, Fiest
 * **Caso de estudio:** Plataforma integrada de reservas y gestión de transporte interprovincial en Ayacucho.
 * **Curso:** Arquitectura de Software — IS-488.
 * **Semestre:** 2026-II.
+* **Metodología:** desarrollo guiado por especificaciones (SDD) con OpenSpec: 13 especificaciones y 20 changes archivados en [`openspec/`](openspec/).
+* **Entrega final:** [evidencias](docs/evidencias/entrega-final.md).
 
 ---
 
@@ -68,22 +70,23 @@ En desarrollo y CI se usan los proveedores `Fake`. En `Production`, la API no ar
 | Postman / Newman | ver [`tests/postman/README.md`](tests/postman/README.md) |
 | Carga y concurrencia (k6) | ver [`tests/performance/README.md`](tests/performance/README.md) |
 
-GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) ejecuta todas las suites en cada push. Resultados y capturas: [`docs/evidencias/README.md`](docs/evidencias/README.md).
+GitHub Actions ejecuta tres flujos: [`ci.yml`](.github/workflows/ci.yml) (build y todas las suites en cada push), [`e2e.yml`](.github/workflows/e2e.yml) (Playwright en cada push a `main`) y [`cd.yml`](.github/workflows/cd.yml) (despliegue a la VM cuando CI termina en verde). Resultados y capturas: [`docs/evidencias/README.md`](docs/evidencias/README.md).
 
 ### Despliegue y recuperación
 
 Procedimiento completo (VM, Docker, `.env`, HTTPS y verificación): [`docs/02-arquitectura-software/despliegue-produccion.md`](docs/02-arquitectura-software/despliegue-produccion.md).
 
-- **Actualizar** tras un merge a `main`: en la VM, `git pull` y luego `docker compose up -d --build`. Los datos de PostgreSQL se conservan en su volumen.
+- **Actualizar:** automático. Cada push a `main` con CI en verde dispara `cd.yml`, que respalda la base (`pg_dump`), actualiza el código, reconstruye con 3 réplicas, verifica `/health` y, si algo falla, vuelve al commit anterior. También se puede lanzar a mano desde la pestaña Actions. Los datos de PostgreSQL se conservan en su volumen.
 - **Cambiar solo variables del `.env`:** `docker compose up -d api`.
-- **Recuperación:** los contenedores tienen la política `unless-stopped` y vuelven a encenderse si la VM se reinicia. Para revisarlos: `docker compose ps` y `docker compose logs api --since 10m`.
+- **Recuperación:** el despliegue deja los contenedores con la política `unless-stopped`; vuelven a encenderse si la VM se reinicia. Para revisarlos: `docker compose ps` y `docker compose logs api --since 10m`.
 
 ### Limitaciones conocidas
 
 - Mercado Pago funciona en modo prueba, solo con tarjetas de prueba.
 - WhatsApp usa el número de prueba de Meta: solo envía a números verificados y requiere la plantilla `pasaje_confirmado` aprobada.
-- La dirección es un subdominio de Azure; el dominio propio y la CDN (Cloudflare) quedan pendientes.
-- Todo corre en una sola VM (sin alta disponibilidad); el escalado horizontal está documentado, pero no desplegado.
+- Todo corre en una sola VM: la API tiene 3 réplicas, pero PostgreSQL, Redis y RabbitMQ son instancias únicas (sin alta disponibilidad). La disponibilidad mensual de 99,5 % (EQ-04) no se ha medido con un monitor externo.
+- No hay registro de auditoría unificado (EQ-10); solo trazabilidad de ventas, pagos y notificaciones.
+- Cancelación y reprogramación con penalidades, abordaje (pasaje `USED`) y anulación (`VOIDED`) quedan fuera del alcance entregado.
 
 ---
 
@@ -94,7 +97,7 @@ A continuación se detalla la organización de los artefactos técnicos y su cor
 | Etapa del Proceso | Propósito | Documento en el Repositorio | Conceptos Clave Implementados |
 |---|---|---|---|
 | **Necesidad del Negocio** | Definición del problema y contexto | [`00-necesidad-del-negocio.md`](docs/01-analisis-de-sistema/00-necesidad-del-negocio.md) | Problemática del transporte en Ayacucho, centralización de oferta, reducción de sobreventas. |
-| **Requisitos y Restricciones** | Alcance funcional y limitaciones | [`01-actores.md`](docs/01-analisis-de-sistema/01-actores.md)<br/>[`02-historias-de-usuario.md`](docs/01-analisis-de-sistema/02-historias-de-usuario.md)<br/>[`03-requisitos-funcionales.md`](docs/01-analisis-de-sistema/03-requisitos-funcionales.md)<br/>[`05-restricciones.md`](docs/01-analisis-de-sistema/05-restricciones.md) | 4 Actores humanos, 2 integraciones externas (Mercado Pago y WhatsApp), HU01–HU44, RF01–RF49, Restricciones RC01–RC15. |
+| **Requisitos y Restricciones** | Alcance funcional y limitaciones | [`01-actores.md`](docs/01-analisis-de-sistema/01-actores.md)<br/>[`02-historias-de-usuario.md`](docs/01-analisis-de-sistema/02-historias-de-usuario.md)<br/>[`03-requisitos-funcionales.md`](docs/01-analisis-de-sistema/03-requisitos-funcionales.md)<br/>[`05-restricciones.md`](docs/01-analisis-de-sistema/05-restricciones.md) | 4 Actores humanos, 3 integraciones externas (Mercado Pago, WhatsApp y Anthropic Claude), HU01–HU44, RF01–RF49, Restricciones RC01–RC15. |
 | **Atributos de Calidad** | Requerimientos no funcionales y escenarios | [`04-atributos-de-calidad.md`](docs/01-analisis-de-sistema/04-atributos-de-calidad.md)<br/>[`08-escenarios-atributos-calidad.md`](docs/01-analisis-de-sistema/08-escenarios-atributos-calidad.md) | AC01 a AC10 (Rendimiento, Escalabilidad, Concurrencia, Seguridad, etc.) con escenarios medibles EQ-01 a EQ-10. |
 | **Drivers Arquitectónicos** | Factores de mayor impacto técnico | [`06-drivers-arquitectonicos.md`](docs/01-analisis-de-sistema/06-drivers-arquitectonicos.md) | DA01 a DA14 priorizados (concurrencia, prevención de sobreventa, aislamiento multiempresa, reserva temporal). |
 | **Decisiones Arquitectónicas** | Registro y justificación técnica | [`07-decisiones-arquitectonicas.md`](docs/01-analisis-de-sistema/07-decisiones-arquitectonicas.md) | ADR-01 a ADR-15 formalizadas (Monolito modular, Clean Architecture, PostgreSQL, Redis, RabbitMQ, Mercado Pago, WhatsApp). |
@@ -102,17 +105,18 @@ A continuación se detalla la organización de los artefactos técnicos y su cor
 | **Enfoque Arquitectónico** | Organización interna del código | [`enfoque-arquitectonico.md`](docs/02-arquitectura-software/enfoque-arquitectonico.md) | Clean Architecture por módulo (Dominio, Aplicación, Infraestructura, Presentación) y regla de dependencias. |
 | **Tácticas Arquitectónicas** | Técnicas concretas para atributos de calidad | [`tacticas-arquitectonicas.md`](docs/02-arquitectura-software/tacticas-arquitectonicas.md) | Caché Redis (búsquedas y catálogos, TTL 60 s), RabbitMQ, bloqueo por TripSeat, Rate Limiting y Adapter. |
 | **Diseño de Componentes** | Módulos del sistema y relaciones | [`componentes-arquitectonicos.md`](docs/02-arquitectura-software/componentes-arquitectonicos.md)<br/>[`Nivel3-Diagrama-de-Componentes.md`](docs/04-modelo-c4/Nivel3-Diagrama-de-Componentes.md) | 7 Módulos de negocio (MI01 a MI07) delimitados con contratos públicos de comunicación. |
-| **Diseño Interno (Código)** | Principios SOLID y patrones de diseño | [`principios-de-diseño.md`](docs/03-diseño-de-software/diseño-interno/principios-de-diseño.md)<br/>[`patrones-de-diseño.md`](docs/03-diseño-de-software/diseño-interno/patrones-de-diseño.md)<br/>[`diseño-interno-de-modulos.md`](docs/03-diseño-de-software/diseño-interno/diseño-interno-de-modulos.md)<br/>[`Nivel4-DiagramadeCodigo.md`](docs/04-modelo-c4/Nivel4-DiagramadeCodigo.md) | SOLID, Patrones GoF (Repository, Strategy, Adapter, Factory), casos de uso y agregados en C# (.NET 8). |
-| **Tecnologías y Despliegue** | Herramientas y modelo operativo | [`tecnologias-y-despliegue.md`](docs/02-arquitectura-software/tecnologias-y-despliegue.md) | React 18, TypeScript, ASP.NET Core 8, PostgreSQL 16, Redis, RabbitMQ, Nginx, Docker y CI/CD con GitHub Actions. |
-| **Modelo C4** | Vistas jerárquicas de arquitectura | [`04-modelo-c4/`](docs/04-modelo-c4/) (Niveles 1 a 4) | Nivel 1 (Contexto), Nivel 2 (Contenedores), Nivel 3 (Componentes) y Nivel 4 (Código y Secuencia). |
+| **Diseño Interno (Código)** | Principios SOLID y patrones de diseño | [`principios-de-diseño.md`](docs/03-diseño-de-software/diseño-interno/principios-de-diseño.md)<br/>[`patrones-de-diseño.md`](docs/03-diseño-de-software/diseño-interno/patrones-de-diseño.md)<br/>[`diseño-interno-de-modulos.md`](docs/03-diseño-de-software/diseño-interno/diseño-interno-de-modulos.md)<br/>[`Nivel4-DiagramadeCodigo.md`](docs/04-modelo-c4/Nivel4-DiagramadeCodigo.md) | SOLID y patrones (Repository, Dependency Injection, Strategy por configuración, Adapter, Factory Method, Transactional Outbox) con código real en C# (.NET 8). |
+| **Tecnologías y Despliegue** | Herramientas y modelo operativo | [`tecnologias-y-despliegue.md`](docs/02-arquitectura-software/tecnologias-y-despliegue.md) | React 18, TypeScript, ASP.NET Core 8, PostgreSQL 16, Redis, RabbitMQ, nginx, Caddy, Cloudflare, Docker en Azure y CI/CD con GitHub Actions. |
+| **Modelo C4** | Vistas jerárquicas de arquitectura | [`04-modelo-c4/`](docs/04-modelo-c4/) (Niveles 1 a 4) | Nivel 1 (Contexto), Nivel 2 (Contenedores), Nivel 3 (Componentes) y Nivel 4 (Código y Secuencia), generados desde el código. |
+| **Evidencias** | Pruebas, mediciones y capturas | [`docs/evidencias/`](docs/evidencias/README.md)<br/>[`atributos-calidad.md`](docs/evidencias/atributos-calidad.md)<br/>[`entrega-final.md`](docs/evidencias/entrega-final.md)<br/>[`escalabilidad-bd.md`](docs/evidencias/escalabilidad-bd.md) | Resultados de EQ-01 a EQ-10, benchmark 1 vs 3 réplicas, prueba de volumen de la BD, CI/CD y dominio. |
 
 ---
 
 ## 3. Conteo y alcance reconciliados
 
-El corpus mantiene **14 drivers (DA01–DA14) y 15 decisiones (ADR-01–ADR-15)**. La v1 es web responsive; usa asientos numerados, venta presencial directa por agentes y pagos Mercado Pago reconciliados. Choferes, réplica de lectura y app móvil nativa quedan como evolución futura. Las reglas comerciales de cancelación/reprogramación permanecen pendientes de validar.
+El corpus mantiene **14 drivers (DA01–DA14) y 15 decisiones (ADR-01–ADR-15)**. La versión entregada es web responsive; usa asientos numerados, venta presencial directa por agentes, pagos con Mercado Pago reconciliados por webhook, notificaciones por WhatsApp y un asistente de viajes con IA. Choferes, réplica de lectura, app móvil nativa y políticas de cancelación con penalidades quedan como evolución futura.
 
-**Cero sobreventa** es un objetivo de diseño garantizado por los mecanismos de ADR-07 y verificado mediante EQ-02.
+**Cero sobreventa** se garantiza con los mecanismos de ADR-07 (bloqueo de filas e índice único parcial) y se verificó en EQ-02: 50 usuarios simultáneos sobre el mismo asiento dieron 1 retención y 49 rechazos 409.
 
 ## 4. Modelo de Representación y Documentación
 
@@ -141,19 +145,18 @@ flowchart LR
 ```
 
 
-## 5. Diagramas pendientes de regenerar
+## 5. Diagramas
 
-Los siguientes artefactos bajo `img/` contienen o representan etiquetas, IDs o conceptos previos a la línea base normalizada. Se conservan los archivos binarios y SVG sin edición; quedan **pendiente de regenerar**:
+Los diagramas actuales están en [`img/c4/`](img/c4/) y se generaron a partir del código en diciembre de 2026. Cada uno tiene su fuente Mermaid (`.mmd`) junto a la imagen (`.png` y `.svg`), así que se pueden volver a generar.
 
-- `arquitectura-inicial.svg` — IDs/contenido de arquitectura y límites v1.
-- `componentes-arquitectonicos.svg` — contratos, nombres de componentes y persistencia.
-- `diagrama-codigo-c4.svg` — interfaces, métodos, estados y patrones anteriores.
-- `diagrama-componentes-c4.svg` — nombres/relaciones de componentes y alcance.
-- `diagrama-contenedores-c4.svg` — IDs de decisiones, cliente y persistencia.
-- `diagrama-contexto-c4.svg` — selección por asiento y alcance del cliente.
-- `diagrama-secuencia-c4.svg` — flujo anterior de reserva y pago.
-- `enfoque-arquitectonico.svg` — nombres/capas e IDs previos.
-- `estilo-arquitectonico.svg` — vocabulario y límites de arquitectura previos.
-- `estructura-interna-reservas.png` — clases y contratos previos.
-- `patron-strategy-disponibilidad.png` — Strategy de disponibilidad/cupos, reemplazado por `ICancellationPolicy`.
-- `secuencia-crear-reserva.png` — flujo y términos previos de reserva/asignación.
+| Diagrama | Archivo | Dónde se usa |
+|---|---|---|
+| C4 nivel 1: contexto | [`contexto.png`](img/c4/contexto.png) | [Nivel 1](docs/04-modelo-c4/Nivel1-DiagramadeContextodelSistema.md) |
+| C4 nivel 2: contenedores y despliegue | [`contenedores.png`](img/c4/contenedores.png) | [Nivel 2](docs/04-modelo-c4/Nivel2-DiagramadeContenedores.md), [arquitectura](docs/02-arquitectura-software/arquitectura-inicial.md), [tecnologías](docs/02-arquitectura-software/tecnologias-y-despliegue.md) |
+| C4 nivel 3: componentes | [`componentes.png`](img/c4/componentes.png) | [Nivel 3](docs/04-modelo-c4/Nivel3-Diagrama-de-Componentes.md), [componentes](docs/02-arquitectura-software/componentes-arquitectonicos.md) |
+| C4 nivel 4: clases | [`clases.png`](img/c4/clases.png) | [Nivel 4](docs/04-modelo-c4/Nivel4-DiagramadeCodigo.md) |
+| Secuencia de compra en línea | [`secuencia.png`](img/c4/secuencia.png) | [Nivel 4](docs/04-modelo-c4/Nivel4-DiagramadeCodigo.md) |
+| Estilo en capas | [`estilo.png`](img/c4/estilo.png) | [estilo](docs/02-arquitectura-software/estilo-arquitectonico.md) |
+| Clean Architecture | [`capas.png`](img/c4/capas.png) | [enfoque](docs/02-arquitectura-software/enfoque-arquitectonico.md) |
+
+Los diagramas del Sprint 1, hechos antes de implementar, se conservan como registro histórico en [`img/historico/`](img/historico/) y ya no se enlazan desde la documentación.
