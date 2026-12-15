@@ -16,9 +16,11 @@ La arquitectura aborda escenarios críticos de alta demanda (Semana Santa, Fiest
 
 ## Guía operativa
 
-### Acceso público (Sprint 3)
+### Acceso público
 
-- **Aplicación:** https://rutaandina.westus2.cloudapp.azure.com (Azure VM + Docker Compose + HTTPS con Caddy y Let's Encrypt).
+- **Aplicación:** https://rutaandina.me (dominio propio con DNS y CDN de Cloudflare, SSL Full strict).
+- **Dirección alternativa de Azure:** https://rutaandina.westus2.cloudapp.azure.com (misma VM; la usa el webhook de Mercado Pago).
+- **Infraestructura:** Azure VM + Docker Compose (3 réplicas de la API detrás de un gateway Nginx) + Caddy con Let's Encrypt; despliegue continuo con GitHub Actions. Detalle en [despliegue-produccion.md](docs/02-arquitectura-software/despliegue-produccion.md).
 - **Pasajero:** crear una cuenta con "Regístrate gratis".
 - **Personal de prueba:** `superadmin@rutaandina.test`, `admin.agencia@andesexpress.test` y `agente@andesexpress.test`. Las contraseñas están solo en el `.env` del servidor y no se publican.
 - **Pagos:** Mercado Pago en modo prueba. Tarjeta Visa `4009 1753 3280 6176`, CVV `123`, vencimiento `11/30`, titular `APRO` (aprobado) u `OTHE` (rechazado).
